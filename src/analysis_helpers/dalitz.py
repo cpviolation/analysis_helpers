@@ -78,7 +78,7 @@ def lorentz_vector(space, time):
     :returns: Lorentz vector
 
     """
-    return np.concat([space, np.stack([time], axis=-1)], axis=-1)
+    return np.concatenate([space, np.stack([time], axis=-1)], axis=-1)
 
 
 class DalitzKinematics:

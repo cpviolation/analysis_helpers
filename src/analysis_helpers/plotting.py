@@ -401,7 +401,7 @@ def plot_hist2d(x, y, ax=None,
         return ax
     
 
-def plot_dalitz(m1, m2, xlab='', ylab='', masses=[], boundary=False, 
+def plot_dalitz(m1, m2, xlab='', ylab='', masses=None, boundary=False, 
                 weights=None, log=False, logz=False, bininfo=False, 
                 ax=None, **kwargs):
     """Draws a Dalitz plot of a three body decay. 
@@ -412,7 +412,7 @@ def plot_dalitz(m1, m2, xlab='', ylab='', masses=[], boundary=False,
         m2 (_type_): _description_
         xlab (str, optional): _description_. Defaults to ''.
         ylab (str, optional): _description_. Defaults to ''.
-        masses (list, optional): _description_. Defaults to [].
+        masses (list, optional): _description_. Defaults to None (no boundary information).
         boundary (bool, optional): _description_. Defaults to False.
         weights (_type_, optional): _description_. Defaults to None.
         log (bool, optional): _description_. Defaults to False.
@@ -440,7 +440,7 @@ def plot_dalitz(m1, m2, xlab='', ylab='', masses=[], boundary=False,
     if boundary:
         # needs to draw 2 lines: 1 above the diagonal and the other one below with the phase space limits
         # x needs to run between m12min=m1+m2 and m12max=M-m3
-        if len(masses) != 4: 
+        if masses is None or len(masses) != 4: 
             raise ValueError('Not enough masses to calculate the boundaries')
         if masses[0] < masses[1]+masses[2]+masses[3]:
             raise ValueError('The decay is kinematically not valid: M<m1+m2+m3. '\
@@ -665,7 +665,7 @@ def plot_efficiency2d(passed, total,
     try: 
         xbins = bins[0]
         ybins = bins[1]
-    except: 
+    except (TypeError, IndexError, KeyError): 
         xbins = bins
         ybins = bins
     # calculate histograms
@@ -791,7 +791,7 @@ def plot_asymmetry2d(arr1, arr2,
     try: 
         xbins = bins[0]
         ybins = bins[1]
-    except: 
+    except (TypeError, IndexError, KeyError): 
         xbins = bins
         ybins = bins
     # calculate histograms

@@ -90,7 +90,7 @@ def to_numpy(a):
     Returns:
         np.ndarray: The transformed numpy array.
     """
-    if type(a) == ak.highlevel.Array:
+    if isinstance(a, ak.highlevel.Array):
         return a.to_numpy()
     return np.asarray(a)
 
