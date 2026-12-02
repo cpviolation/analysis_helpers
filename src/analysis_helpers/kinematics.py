@@ -67,17 +67,19 @@ def doca(Ax,Ay,Az,Atx,Aty,
     #ret = -1.
     #if type(det) == ak.highlevel.Array: det = det.to_numpy()
     #if np.abs(det) > 0:
-    secondinvAA =  secondBB / det
-    secondinvBB =  secondAA / det
-    secondinvAB = -secondAB / det
-    firstA =  Atx * (Ax - Bx) + Aty * (Ay - By) + (Az - Bz)
-    firstB = -Btx * (Ax - Bx) - Bty * (Ay - By) - (Az - Bz)
-    muA = -(secondinvAA * firstA + secondinvAB * firstB)
-    muB = -(secondinvBB * firstB + secondinvAB * firstA)
-    dx = (Ax + muA * Atx) - (Bx + muB * Btx)
-    dy = (Ay + muA * Aty) - (By + muB * Bty)
-    dz = (Az + muA) - (Bz + muB)
-    ret = np.sqrt(dx * dx + dy * dy + dz * dz)
+    # parallel lines (det == 0) give NaN/inf instead of raising warnings
+    with np.errstate(divide="ignore", invalid="ignore"):
+        secondinvAA =  np.divide(secondBB, det)
+        secondinvBB =  np.divide(secondAA, det)
+        secondinvAB = -np.divide(secondAB, det)
+        firstA =  Atx * (Ax - Bx) + Aty * (Ay - By) + (Az - Bz)
+        firstB = -Btx * (Ax - Bx) - Bty * (Ay - By) - (Az - Bz)
+        muA = -(secondinvAA * firstA + secondinvAB * firstB)
+        muB = -(secondinvBB * firstB + secondinvAB * firstA)
+        dx = (Ax + muA * Atx) - (Bx + muB * Btx)
+        dy = (Ay + muA * Aty) - (By + muB * Bty)
+        dz = (Az + muA) - (Bz + muB)
+        ret = np.sqrt(dx * dx + dy * dy + dz * dz)
     return ret
 
 def dira(Px,Py,Pz,
@@ -102,12 +104,16 @@ def dira(Px,Py,Pz,
     dx, dy, dz = Vx-PVx, Vy-PVy, Vz-PVz
     fd = np.sqrt(dx*dx+dy*dy+dz*dz)
     p = np.sqrt(Px*Px+Py*Py+Pz*Pz)
-    dira = np.nan_to_num( (dx*Px + dy*Py + dz*Pz) / (p*fd), nan=0, posinf=np.inf, neginf=-np.inf)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        dira = np.nan_to_num( (dx*Px + dy*Py + dz*Pz) / (p*fd), nan=0, posinf=np.inf, neginf=-np.inf)
     return dira
 
 def opening_angle(P1x,P1y,P1z,
                   P2x,P2y,P2z):
     """Calculate the opening angle between two 3D vectors.
+
+    The angle is computed from the slopes ``Px/Pz`` and ``Py/Pz``, so it is only
+    meaningful for vectors pointing in the same z hemisphere (e.g. forward tracks).
 
     Args:
         P1x (float): x-component of the first vector
@@ -120,10 +126,13 @@ def opening_angle(P1x,P1y,P1z,
     Returns:
         float: the opening angle between the two vectors
     """    
-    P1_tx,P1_ty,P2_tx,P2_ty = P1x/P1z, P1y/P1z, P2x/P2z, P2y/P2z
-    oa_norm = np.sqrt( (P1_tx*P1_tx + P1_ty*P1_ty + 1) * (P2_tx*P2_tx + P2_ty*P2_ty + 1) )
-    oa_arg  = (P1_tx * P2_tx + P1_ty * P2_ty + 1.) / oa_norm
-    opening_angle = np.nan_to_num( np.arccos(oa_arg), nan=0, posinf=np.inf, neginf=-np.inf)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        P1_tx,P1_ty,P2_tx,P2_ty = P1x/P1z, P1y/P1z, P2x/P2z, P2y/P2z
+        oa_norm = np.sqrt( (P1_tx*P1_tx + P1_ty*P1_ty + 1) * (P2_tx*P2_tx + P2_ty*P2_ty + 1) )
+        oa_arg  = (P1_tx * P2_tx + P1_ty * P2_ty + 1.) / oa_norm
+        # rounding can push the argument slightly outside [-1, 1], which would give NaN
+        oa_arg = np.clip(oa_arg, -1., 1.)
+        opening_angle = np.nan_to_num( np.arccos(oa_arg), nan=0, posinf=np.inf, neginf=-np.inf)
     return opening_angle
 
 def ctau(L,m,p):

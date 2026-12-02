@@ -28,9 +28,13 @@ def unc_ratio(n1,n2,s1=None,s2=None):
     Returns:
         float: The uncertainty of the ratio n1/n2.
     """
+    n1 = np.asarray(n1, dtype=float)
+    n2 = np.asarray(n2, dtype=float)
     if s1 is None:
         s1 = np.sqrt(n1)
     if s2 is None:
         s2 = np.sqrt(n2)
-    unc = (n1 / n2) * np.sqrt((s1 / n1)**2 + (s2 / n2)**2)
-    return unc
+    # n1 == 0 or n2 == 0 gives NaN/inf (ratio undefined) instead of a warning/exception
+    with np.errstate(divide="ignore", invalid="ignore"):
+        unc = (n1 / n2) * np.sqrt((s1 / n1)**2 + (s2 / n2)**2)
+    return unc[()]

@@ -109,6 +109,7 @@ def get_mask(data, range=None):
     Returns:
         np.ndarray: A boolean mask array.
     """    
+    data = np.asarray(data)
     if data.ndim != 1:
         raise ValueError("Input data must be 1D.")
     if range is None: return np.full_like(data, True, dtype=bool)

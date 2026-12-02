@@ -76,6 +76,12 @@ class DalitzPhaseSpace:
         """
         Check if the point x=(m2ab, m2bc) is inside the phase space
         """
+        # points far outside the physical region can produce NaN in the square
+        # roots below; NaN compares False, so they are correctly rejected.
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return self._inside(x)
+
+    def _inside(self, x):
         m2ab = self.m2ab(x)
         m2bc = self.m2bc(x)
         mab = np.sqrt(m2ab)
