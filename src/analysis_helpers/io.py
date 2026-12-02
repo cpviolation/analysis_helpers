@@ -7,6 +7,7 @@ from tqdm import tqdm
 import uproot
 import pandas as pd
 import os
+import warnings
 from pathlib import Path
 from .root_helpers import require_root
 from .utils import remove_newlines
@@ -44,8 +45,9 @@ def _load_single_file_df(path, branches, tree_name, chunk_size) -> tuple[str, pd
                 parts.append(part)
             if parts:
                 return path, pd.concat(parts, ignore_index=True)
-    except Exception:
-        # skip unreadable files
+    except Exception as exc:
+        # skip unreadable files, but tell the user
+        warnings.warn(f"Skipping unreadable file {path}: {exc}", RuntimeWarning)
         return None
     return None
 
@@ -207,7 +209,7 @@ def cache_is_valid(paths, cache_path):
         return False
     try:
         cache_mtime = cp.stat().st_mtime
-    except Exception:
+    except OSError:
         return False
     for p in paths:
         try:
@@ -216,7 +218,7 @@ def cache_is_valid(paths, cache_path):
         except FileNotFoundError:
             # if a file is missing, ignore it for cache validation
             continue
-        except Exception:
+        except OSError:
             # if mtime fails for any file, fall back to rebuild
             return False
     return True

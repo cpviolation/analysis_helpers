@@ -87,15 +87,7 @@ def calculate_significance_and_purity(data, signal_range, sidebands_ranges):
     for sb_range in sidebands_ranges:
         sb_size += sb_range[1]-sb_range[0]
         Nb += np.sum( (sb_range[0] < data) & (data < sb_range[1]) )
-    # side1 = np.multiply(sidebands_ranges[0][0] < data,
-    #                     data < sidebands_ranges[0][1])
-    # sb1_size = sidebands_ranges[0][1] - sidebands_ranges[0][0]
-    # side2 = np.multiply(sidebands_ranges[1][0] < data,
-    #                     data < sidebands_ranges[1][1])
-    # sb2_size = sidebands_ranges[1][1] - sidebands_ranges[1][0]
-    # Nb = np.sum(side1)+np.sum(side2)
     Nsb = np.sum(signal)
-    #sf = sig_size / (sb1_size+sb2_size)
     sf = sig_size / sb_size
     sign = significance(Nsb, Nb, sf)
     puri = purity(Nsb, Nb, sf)
