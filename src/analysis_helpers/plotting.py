@@ -801,12 +801,17 @@ def plot_asymmetry2d(arr1, arr2,
                              weights=warr1)
     harr2 = np.histogram2d(arr2[0], arr2[1], bins=(xbins,ybins), range=rng, 
                             weights=warr2)
-    # calculate asymmetry
-    #asym, asym_unc = get_asymmetry_array(np.matrix.flatten(harr1[0]), 
-    asym, _ = get_asymmetry_array(np.matrix.flatten(harr1[0]), 
-                                      np.matrix.flatten(harr2[0]), 
-                                      np.matrix.flatten(warr1[0]) if warr1 is not None else None, 
-                                      np.matrix.flatten(warr2[0]) if warr2 is not None else None)
+    # sum of squared weights per bin, needed for the uncertainties
+    sumw2_1 = sumw2_2 = None
+    if warr1 is not None:
+        sumw2_1 = np.histogram2d(arr1[0], arr1[1], bins=(xbins,ybins), range=rng,
+                                 weights=np.asarray(warr1)**2)[0].flatten()
+    if warr2 is not None:
+        sumw2_2 = np.histogram2d(arr2[0], arr2[1], bins=(xbins,ybins), range=rng,
+                                 weights=np.asarray(warr2)**2)[0].flatten()
+    # calculate asymmetry (NaN in the bins where both samples are empty)
+    asym, _ = get_asymmetry_array(harr1[0].flatten(), harr2[0].flatten(),
+                                  sumw2_1, sumw2_2)
     #asym_err = [asym - asym_unc, asym + asym_unc]
     # plot asymmetry
     # build efficiency matrix
@@ -823,7 +828,7 @@ def plot_asymmetry2d(arr1, arr2,
                                zrange=(-1,1), colorbar_label='Asymmetry')
     else:
         plot_2darray(asym_matrix, xbins=xbin_edges, ybins=ybin_edges, 
-                     zrange=(0,1), colorbar_label='Asymmetry', ax=ax)
+                     zrange=(-1,1), colorbar_label='Asymmetry', ax=ax)
     ax.set_xlabel(f'{xname}'+(f' [{xunit}]' if xunit is not None else ''))
     ax.set_ylabel(f'{yname}'+(f' [{yunit}]' if yunit is not None else ''))
     return fig, ax if ax is None else ax
@@ -897,13 +902,18 @@ def plot_2darray(data, xbins=None, ybins=None, zrange=None,
         indexing='ij'
     )
     # Plot
-    fig = None
     if ax is None:
         fig, ax = plt.subplots()
-    zrange = (np.min(data), np.max(data)) if zrange is None else zrange
+    else:
+        fig = ax.get_figure()
+    # NaN entries (e.g. undefined asymmetry or efficiency) are left out of the colour
+    # scale and drawn with the "bad" colour of the colormap (grey)
+    data = np.asarray(data, dtype=float)
+    zrange = (np.nanmin(data), np.nanmax(data)) if zrange is None else zrange
     vmin, vmax = zrange  # Set the desired color range
-    c = ax.pcolormesh(x_grid, y_grid, data.T,
-                      shading='auto', cmap='viridis',
+    cmap = plt.get_cmap('viridis').with_extremes(bad='lightgrey')
+    c = ax.pcolormesh(x_grid, y_grid, np.ma.masked_invalid(data).T,
+                      shading='auto', cmap=cmap,
                       vmin=vmin, vmax=vmax)
     cbar = fig.colorbar(c, ax=ax, label=colorbar_label)
     cbar.set_ticks(np.linspace(vmin, vmax, 6))  # Set the color bar ticks
