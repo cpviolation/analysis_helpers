@@ -112,8 +112,11 @@ def opening_angle(P1x,P1y,P1z,
                   P2x,P2y,P2z):
     """Calculate the opening angle between two 3D vectors.
 
-    The angle is computed from the slopes ``Px/Pz`` and ``Py/Pz``, so it is only
-    meaningful for vectors pointing in the same z hemisphere (e.g. forward tracks).
+    The angle is computed from the full 3-vectors,
+    ``arccos(P1 . P2 / (|P1| |P2|))``, so it is correct for any orientation,
+    including vectors in opposite z hemispheres and vectors with ``Pz == 0``.
+    For vectors in the same z hemisphere the result is identical to the former
+    slope-based computation.
 
     Args:
         P1x (float): x-component of the first vector
@@ -124,12 +127,13 @@ def opening_angle(P1x,P1y,P1z,
         P2z (float): z-component of the second vector
 
     Returns:
-        float: the opening angle between the two vectors
-    """    
+        float: the opening angle between the two vectors, in [0, pi]. It is 0 if
+        one of the vectors has zero length (angle undefined), as before.
+    """
     with np.errstate(divide="ignore", invalid="ignore"):
-        P1_tx,P1_ty,P2_tx,P2_ty = P1x/P1z, P1y/P1z, P2x/P2z, P2y/P2z
-        oa_norm = np.sqrt( (P1_tx*P1_tx + P1_ty*P1_ty + 1) * (P2_tx*P2_tx + P2_ty*P2_ty + 1) )
-        oa_arg  = (P1_tx * P2_tx + P1_ty * P2_ty + 1.) / oa_norm
+        dot = P1x*P2x + P1y*P2y + P1z*P2z
+        norm = np.sqrt( (P1x*P1x + P1y*P1y + P1z*P1z) * (P2x*P2x + P2y*P2y + P2z*P2z) )
+        oa_arg = dot / norm
         # rounding can push the argument slightly outside [-1, 1], which would give NaN
         oa_arg = np.clip(oa_arg, -1., 1.)
         opening_angle = np.nan_to_num( np.arccos(oa_arg), nan=0, posinf=np.inf, neginf=-np.inf)
