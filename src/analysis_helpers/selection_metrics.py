@@ -26,7 +26,7 @@ def significance(Nsb, Nb, sf=1., Nsb_err=None, Nb_err=None):
     return (significance, significance_error)
 
 def purity(Nsb, Nb, sf=1., Nsb_err=None, Nb_err=None):
-    """Calculate the significance of a signal given the number of signal and 
+    """Calculate the purity of a signal given the number of signal and 
     background events and their uncertainties.
 
     Args:
@@ -48,7 +48,7 @@ def purity(Nsb, Nb, sf=1., Nsb_err=None, Nb_err=None):
     return (purity, purity_error)
 
 def significance_purity(Nsb, Nb, sf=1., Nsb_err=None, Nb_err=None):
-    """Calculate the significance of a signal given the number of signal and 
+    """Calculate the product significance*purity of a signal given the number of signal and 
     background events and their uncertainties.
 
     Args:
@@ -83,9 +83,9 @@ def calculate_significance_and_purity(data, signal_range, sidebands_ranges):
     """
     signal = (signal_range[0] < data) & (data < signal_range[1])
     sig_size = signal_range[1]-signal_range[0]
-    Nb, sb_size = 0, 0
+    Nb, sb_size = 0, 0.
     for sb_range in sidebands_ranges:
-        sb_size = sb_range[1]-sb_range[0]
+        sb_size += sb_range[1]-sb_range[0]
         Nb += np.sum( (sb_range[0] < data) & (data < sb_range[1]) )
     # side1 = np.multiply(sidebands_ranges[0][0] < data,
     #                     data < sidebands_ranges[0][1])
