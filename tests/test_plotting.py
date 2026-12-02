@@ -84,3 +84,36 @@ def test_plot_2darray_sets_metadata():
     assert ax.get_title() == "heatmap"
     assert len(fig.axes) == 2
     fig.clf()
+
+
+def test_plot_2darray_handles_nan_and_existing_axis():
+    import matplotlib.pyplot as plt
+
+    data = np.array([[0.1, np.nan], [0.5, 0.9]])
+    fig, ax = plot_2darray(data)
+    assert np.isfinite(fig.axes[-1].get_ylim()).all()
+    plt.close(fig)
+    fig0, ax0 = plt.subplots()
+    fig, ax = plot_2darray(data, ax=ax0)
+    assert fig is fig0 and ax is ax0
+    plt.close(fig0)
+
+
+def test_plot_asymmetry2d_empty_bins_weights_and_axis():
+    import matplotlib.pyplot as plt
+    from analysis_helpers.plotting import plot_asymmetry2d
+
+    rng = np.random.default_rng(0)
+    # all events in the lower-left corner so most bins are empty
+    a1 = rng.uniform(0, 0.4, (2, 200))
+    a2 = rng.uniform(0, 0.4, (2, 150))
+    # force the range so empty bins exist
+    kwargs = dict(range=((0, 1), (0, 1)), bins=5)
+    fig, ax = plot_asymmetry2d(a1, a2, xname="x", yname="y", **kwargs)
+    plt.close(fig)
+    w = (np.ones(200), np.ones(150))
+    fig, ax = plot_asymmetry2d(a1, a2, weights=w, **kwargs)
+    plt.close(fig)
+    fig0, ax0 = plt.subplots()
+    plot_asymmetry2d(a1, a2, ax=ax0, **kwargs)
+    plt.close(fig0)

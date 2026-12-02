@@ -16,17 +16,24 @@ def get_asymmetry_array(arr1, arr2,
         correlation (float, optional): correlation between the two data sets. Defaults to 0.
 
     Returns:
-        _type_: _description_
+        tuple: asymmetry and its uncertainty. Both are NaN where
+        ``arr1 + arr2 == 0`` (the asymmetry is undefined there).
     """    
-    # Asymmetry calculation
-    den = np.where(arr1 + arr2, arr1 + arr2, 1)
+    arr1 = np.asarray(arr1, dtype=float)
+    arr2 = np.asarray(arr2, dtype=float)
+    # Asymmetry calculation (undefined, i.e. NaN, where n1 + n2 == 0)
+    den = arr1 + arr2
     num =  arr1 - arr2
-    asym = np.divide(num, den)
     # Uncertainty calculation
     arr1_err = np.sqrt(sumw2_arr1) if sumw2_arr1 is not None else np.sqrt(arr1)
     arr2_err = np.sqrt(sumw2_arr2) if sumw2_arr2 is not None else np.sqrt(arr2)
     err2_num = 4.*( arr2**2 * arr1_err**2 + arr1**2 * arr2_err**2 \
                    - 2*correlation*arr1*arr2*arr1_err*arr2_err )
     err2_den = den**4
-    asym_err = np.sqrt( np.divide( err2_num, err2_den ) )
+    with np.errstate(divide="ignore", invalid="ignore"):
+        asym = np.divide(num, den)
+        asym_err = np.sqrt( np.divide( err2_num, err2_den ) )
+    empty = den == 0
+    asym = np.where(empty, np.nan, asym)
+    asym_err = np.where(empty, np.nan, asym_err)
     return asym, asym_err

@@ -73,8 +73,10 @@ def logq(q, x):
     Returns:
         float: result of the q-logarithm function
     """    
-    return np.where(x >= 0, np.log(x) if q == 1 else (np.power(x, 1-q)-1)/(1-q), 
-                    np.nan)
+    x = np.asarray(x, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        value = np.log(x) if q == 1 else (np.power(x, 1-q)-1)/(1-q)
+    return np.where(x >= 0, value, np.nan)
 
 
 def variance_correction(n):
@@ -87,9 +89,10 @@ def variance_correction(n):
     Returns:
         float: function to correct the variance
     """    
-    z_n = 1. / (1. + np.exp( -(logq(0.82, n)-logq(0.82, 2.92))/0.18 ) )
-    f_n = (1 - z_n) * (n - n**2 / 4)
-    f_n += z_n * (2*n + n**2 + n**3 + 6) / n**3
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        z_n = 1. / (1. + np.exp( -(logq(0.82, n)-logq(0.82, 2.92))/0.18 ) )
+        f_n = (1 - z_n) * (n - n**2 / 4)
+        f_n += z_n * (2*n + n**2 + n**3 + 6) / n**3
     return f_n
 
 
@@ -158,12 +161,14 @@ def get_efficiency_array(passed, total, sumw2_total=None):
     Returns:
         (array, array): efficiency and confidence level
     """
-    eff = np.divide(passed, total)
-    if sumw2_total is not None:
-        eff_cl = np.array(wilson_interval(eff, total**2 / sumw2_total))
-    else:
-        eff_err = np.array(binomial_error(eff, total) / total)
-        eff_cl = np.array([eff - eff_err, eff + eff_err])
+    # empty bins (total == 0) give NaN efficiencies without raising warnings
+    with np.errstate(divide="ignore", invalid="ignore"):
+        eff = np.divide(passed, total)
+        if sumw2_total is not None:
+            eff_cl = np.array(wilson_interval(eff, total**2 / sumw2_total))
+        else:
+            eff_err = np.array(binomial_error(eff, total) / total)
+            eff_cl = np.array([eff - eff_err, eff + eff_err])
     # add protection against efficiency > 1 due to mostly events with negative weights being removed
     eff = np.where(eff > 1, 1, eff)
     eff = np.where(eff < 0, 0, eff)
