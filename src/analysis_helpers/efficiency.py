@@ -12,7 +12,7 @@ def get_sumw2(data, weights, bin_edges):
     Returns:
         array: array with the sum of the squared weights in each bin
     """    
-    hsumw2, _ = np.histogram(data, bins=bin_edges, range=range, weights=weights**2)
+    hsumw2, _ = np.histogram(data, bins=bin_edges, weights=weights**2)
     return hsumw2
 
 

@@ -134,12 +134,12 @@ def calculate_significance_and_puritySW(data, signal_weights, background_weights
     Ns = signal_weights.sum()
     Nb = background_weights.sum()
     Nsb = Ns+Nb
-    significance = significance(Nsb, Nb, 1.)
-    purity = purity(Nsb, Nb, 1.)
-    significance_purity = significance_purity(Nsb, Nb, 1.)
-    return {'significance': significance, 
-            'purity': purity, 
-            'significance_purity': significance_purity}
+    sign = significance(Nsb, Nb, 1.)
+    puri = purity(Nsb, Nb, 1.)
+    sign_puri = significance_purity(Nsb, Nb, 1.)
+    return {'significance': sign,
+            'purity': puri,
+            'significance_purity': sign_puri}
 
 def significance_and_purity_valuesSW(data, variable, metric_variable,
                                    signal_weights, background_weights, selections,
