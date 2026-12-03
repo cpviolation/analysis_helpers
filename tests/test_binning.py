@@ -98,11 +98,6 @@ def test_get_bin_id_2d_nested_binning():
     assert ids.tolist() == [0, 1, 2, 3, -1]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="known bug: y outside the edges of an x bin gives i*n_y - 1 instead of -1, "
-    "aliasing the last y bin of the previous x bin",
-)
 def test_get_bin_id_2d_nested_y_outside_range_is_minus_one():
     binning = {
         0: [0.0, 1.0, 2.0],
