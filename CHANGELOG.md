@@ -15,6 +15,18 @@ All notable changes to this project are documented here. The format follows
   was silently dropped. Only events exactly on a last upper edge change (from `-1` to the
   last bin). NaN still gives `-1` (before it gave the invalid ID `n_bins`).
 
+- **`create_subplots` no longer changes the global font size** (#32): it used to update
+  `rcParams['font.size']` and never restore it, so every later figure in the session was
+  shrunk. The reduced size (for more than 4 plots) is now applied to the created figure only.
+  Titles and labels set afterwards use the global style (pass `fontsize=` to match). New
+  `scale_fonts=False` disables the scaling.
+- **`ROOT2MPLText` only uses math mode where needed** (#29): `"B^{0} signal"` now gives
+  `"$B^{0}$ signal"` (plain words and spaces are kept) instead of putting the whole string in
+  math mode; formula-only strings are unchanged. A bare underscore (`my_var`) is no longer a
+  subscript (use `_{...}`). ROOT-only commands without a mathtext equivalent (`#splitline`,
+  `#font`, `#color`, ...) are removed, keeping their arguments, instead of raising a
+  matplotlib parse error at draw time.
+
 ### Fixed
 
 - `adaptive_bin_edges_3d` raised `TypeError` when `bins` was given without

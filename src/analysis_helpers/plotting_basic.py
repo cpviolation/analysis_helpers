@@ -338,13 +338,20 @@ def plot_hist2d(x, y, ax=None,
         return fig, ax
 
 
-def create_subplots(num_plots, figsize=(10, 6)):
+def create_subplots(num_plots, figsize=(10, 6), scale_fonts=True):
     """Creates a figure and axes for a given number of plots
+
+    For large grids the font size of the figure (ticks, and the title and axis
+    labels of the created axes) is reduced to ``14 / (sqrt(num_plots) / 2)`` points when
+    there are more than 4 plots.
+    The global matplotlib ``rcParams`` are **not** modified. Titles and labels you
+    set afterwards use the current global style; pass ``fontsize=`` to them to match.
 
     Args:
         num_plots (int): The total number of plots to create.
         figsize (tuple, optional): The size of the overall figure, specified as (width, height). Default is (10, 6).
-
+        scale_fonts (bool, optional): Shrink the fonts of this figure for grids of more than 4 plots.
+            Defaults to True. Use False to keep the current global font size.
 
     Returns:
         matplotlib.figure.Figure : The Matplotlib Figure object containing the subplots.
@@ -366,18 +373,22 @@ def create_subplots(num_plots, figsize=(10, 6)):
     # Determine number of rows and columns
     cols = math.ceil(math.sqrt(num_plots))
     rows = math.ceil(num_plots / cols)
-    # Adjust font size dynamically
-    base_font_size = 14.0  # Base font size for titles and labels
-    font_scale = max(1, math.sqrt(num_plots) / 2)  # Scale font size with sqrt(num_plots)
-    plt.rcParams.update({'font.size': base_font_size / font_scale})
     # Create the figure and axes
     fig, axes = plt.subplots(rows, cols, figsize=figsize)
     # Flatten the axes array for easy iteration (even if it's 2D)
     axes = axes.flatten() if num_plots > 1 else [axes]
+    font_scale = max(1, math.sqrt(num_plots) / 2)
+    if scale_fonts and font_scale > 1:
+        # Shrink the fonts of this figure only (base size 14, as before), no global state
+        font_size = 14.0 / font_scale
+        for ax in axes:
+            ax.tick_params(labelsize=font_size)
+            ax.title.set_fontsize(font_size)
+            ax.xaxis.label.set_fontsize(font_size)
+            ax.yaxis.label.set_fontsize(font_size)
     # Turn off unused axes
     for ax in axes[num_plots:]:
         ax.set_visible(False)
-    #plt.rcParams.update({'font.size': base_font_size})
     return fig, axes
 
 
