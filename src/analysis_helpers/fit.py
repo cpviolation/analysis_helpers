@@ -107,7 +107,8 @@ class FitModels:
             r.RooRealVar: the observable variable
         """
         x = ws.var(obsname)
-        if x is None:
+        # a missing object comes back as a null proxy (not None) under cppyy
+        if x is None or not x:
             raise ValueError(f'Observable {obsname} not found in workspace')
         return x
 
@@ -1113,6 +1114,13 @@ class FitUtils:
 
         if not(kNLL or kChi): return 0
 
+        # weighted data need a weight-aware error treatment, otherwise the errors are wrong
+        # (binned RooDataHist are always 'weighted' and use Poisson errors: no warning there)
+        if data.isWeighted() and not isinstance(data, r.RooDataHist) and \
+                not any(str(o.GetName()) in ('SumW2Error', 'AsymptoticError') for o in fit_opts):
+            warnings.warn(f"Data {data.GetName()} is weighted but no SumW2Error/AsymptoticError option was given: "
+                          "the parameter uncertainties are not corrected for the weights", RuntimeWarning)
+
         res = r.RooFitResult()
         timer = r.TStopwatch()
         
@@ -1212,7 +1220,7 @@ class FitUtils:
         return minuit.save()
 
     def Fit(self, model, data,
-            kChi=False, kExtended=False, kMinos=False,
+            kChi=False, kExtended=None, kMinos=False,
             nthreads=1, range=0, poissonError=False,
             fname=None, kSilent=False):
         """
@@ -1222,7 +1230,8 @@ class FitUtils:
             model (RooAbsPdf): the model to fit
             data (RooAbsData): the data to fit
             kChi (bool, optional): whether to use chi-squared fit. Defaults to False.
-            kExtended (bool, optional): whether to use extended maximum likelihood. Defaults to False.
+            kExtended (bool, optional): True/False to force/disable the extended likelihood term; None lets RooFit decide
+                (extended for extended pdfs). Defaults to None.
             kMinos (bool, optional): whether to run MINOS algorithm. Defaults to False.
             nthreads (int, optional): number of CPU threads (currently not used). Defaults to 1.
             range (int, optional): fit range (currently not used). Defaults to 0.
@@ -1246,21 +1255,22 @@ class FitUtils:
             kWeighted = data.isWeighted()
             if kWeighted: print('Data ',data.GetName(),' is weighted!')
             if poissonError: kWeighted = False
-            
-            # Set error type (currently not used but kept for future enhancement)
-            # errType = r.RooAbsData.SumW2 if kWeighted else r.RooDataHist.Poisson
-            
-            # Create fit function
+            if kWeighted and not isinstance(data, r.RooDataHist):
+                warnings.warn("Fit() does not correct the parameter uncertainties for weighted data; "
+                              "use fitToData/fitToDataAlt with SumW2Error for that", RuntimeWarning)
+
+            # Create fit function. RooNLLVar/RooChi2Var were removed from recent ROOT
+            # versions: createNLL/createChi2 exist in all of them.
+            opts = [] if kExtended is None else [r.RooFit.Extended(kExtended)]
+            if kSilent: opts.append(r.RooFit.PrintLevel(-1))
             if kChi:
                 if type(data) != r.RooDataHist:
                     print('chi2 fit option is possible only with r.RooDataHist data sets')
                     return None
-                funname = 'chi2' if fname is None else fname
-                fun = r.RooChi2Var(funname, funname, model, data, kExtended, r.RooFit.PrintLevel(-1)) if kSilent else \
-                      r.RooChi2Var(funname, funname, model, data, kExtended)
+                fun = model.createChi2(data, *opts)
+                if fname is not None: fun.SetName(fname)
             else:
-                fun = r.RooNLLVar("nll", "nll", model, data, kExtended, r.RooFit.PrintLevel(-1)) if kSilent else \
-                      r.RooNLLVar("nll", "nll", model, data, kExtended)
+                fun = model.createNLL(data, *opts)
             
             # Start timer
             timer.Start()
@@ -1349,7 +1359,7 @@ class FitUtils:
         return
 
     def fitToDataAlt(self, model, data, outname="",
-                    kNLL=True, kChi=False, kMinos=False, kExtended = False,
+                    kNLL=True, kChi=False, kMinos=False, kExtended = None,
                     nthreads=1, range=None, poissonError = False, constraints=None,
                     kSilent=False, kAsymptotic=False ):
         """Fit the model to the data (alternative implementation with enhanced options)
@@ -1361,7 +1371,8 @@ class FitUtils:
             kNLL (bool, optional): whether to use the negative log-likelihood for the fit. Defaults to True.
             kChi (bool, optional): whether to use the chi-squared for the fit. Defaults to False.
             kMinos (bool, optional): whether to use the MINOS algorithm for the fit. Defaults to False.
-            kExtended (bool, optional): whether to use extended maximum likelihood. Defaults to False.
+            kExtended (bool, optional): True/False to force/disable the extended likelihood term; None lets RooFit decide
+                (extended for extended pdfs). Forcing False on an extended pdf gives meaningless errors. Defaults to None.
             nthreads (int, optional): number of CPU threads for parallel processing. Defaults to 1.
             range (str, optional): fit range specification. Defaults to None.
             poissonError (bool, optional): whether to use Poisson error handling. Defaults to False.
@@ -1405,7 +1416,7 @@ class FitUtils:
             # Set error type and build options list as RooCmdArg sequence
             fit_opts = []
             if kWeighted: fit_opts.append(r.RooFit.AsymptoticError(True) if kAsymptotic else r.RooFit.SumW2Error(kWeighted))
-            fit_opts.append(r.RooFit.Extended(kExtended))
+            if kExtended is not None: fit_opts.append(r.RooFit.Extended(kExtended))
             fit_opts.append(r.RooFit.NumCPU(nthreads))
             fit_opts.append(r.RooFit.Constrain(constraints))
             fit_opts.append(r.RooFit.Save())
@@ -1504,9 +1515,11 @@ class FitUtils:
         obsList = r.RooArgList()
         dataObs = data.get()
         for name in obsNames:
-            if dataObs.find(name) is not None:
-                obs.add(dataObs.find(name))
-                obsList.add(dataObs.find(name))
+            found = dataObs.find(name)
+            # a missing object is a null proxy (not None) under cppyy
+            if found is not None and found:
+                obs.add(found)
+                obsList.add(found)
         if len(obs)!=2:
             print('Could not plot 2D residuals. The number of projection variables found in dataset is not 2', obsNames)
             return 0
@@ -1653,20 +1666,23 @@ class FitUtils:
         for v in variables:
             #vset.add(v)
             vlist.add(v)
-        # create the combined dataset
-        dataType = str(type(dsets[list(dsets.keys())[0]]))
-        data = copy.copy(dsets[list(dsets.keys())[0]])
+        # Build one dataset per key with the category column set to the key (Index/Import),
+        # then merge them: RooDataSet.append / RooDataHist.add take whole datasets
+        # (RooAbsData.add takes a single row, which is not what is needed here).
+        is_dataset = 'RooDataSet' in str(type(dsets[list(dsets.keys())[0]]))
+        data = None
+        for key, args in dsets.items():
+            kind = r.RooDataSet if is_dataset else r.RooDataHist
+            part = kind(name+key, title+key, vlist, r.RooFit.Index(category), r.RooFit.Import(key, args))
+            print('added', 'RooDataSet' if is_dataset else 'RooDataHist', name+key, ': (', key, ',', args, ')')
+            if data is None:
+                data = part
+            elif is_dataset:
+                data.append(part)
+            else:
+                data.add(part)
         data.SetName(name)
         data.SetTitle(title)
-        data.reset()
-        # fill the combined datasets
-        for key, args in dsets.items():
-            if 'RooDataSet' in dataType:
-                data.add(r.RooDataSet(name+key, title+key, vlist, r.RooFit.Index(category), r.RooFit.Import(key,args)))
-                print('added RooDataSet', name+key, ': (',key,',',args,')')
-            else:
-                data.add(r.RooDataHist(name+key, title+key, vlist, r.RooFit.Index(category), r.RooFit.Import(key,args)))
-                print('added RooDataHist', name+key, ': (',key,',',args,')')
         return data
 
     def SaveFitResults(self, res, oname, verbose = False):
@@ -1836,11 +1852,12 @@ class FitUtils:
         ws.var(obs).setConstant(False)
         # Re fitting
         r.RooMsgService.instance().setSilentMode(True)
-        self.fitToData(ws.pdf(model_name), data, kNLL=True, kChi=False, kSilent=True)
-        #ws.pdf(model_name).fitTo(data,r.RooFit.Extended(True))
-        # Make splot!
-        splot = r.RooStats.SPlot("sData","An SPlot", data, ws.pdf(model_name), self.GetVarsList(ws, nevs) )
-        r.RooMsgService.instance().reset()
+        try:
+            self.fitToData(ws.pdf(model_name), data, kNLL=True, kChi=False, kSilent=True)
+            # Make splot!
+            splot = r.RooStats.SPlot("sData","An SPlot", data, ws.pdf(model_name), self.GetVarsList(ws, nevs) )
+        finally:
+            r.RooMsgService.instance().reset()
         # Declare a tree
         tVars = {}
         for nev in nevs: tVars['w_'+nev] = 'F'
@@ -2314,7 +2331,15 @@ class FitUtils:
         Returns:
             (RooWorkspace): the RooWorkspace
         """
-        return r.TFile(file_name).Get(ws_name)
+        f = r.TFile.Open(file_name)
+        if not f or f.IsZombie():
+            raise OSError(f'Could not open file {file_name}')
+        ws = f.Get(ws_name)
+        # a missing object comes back as a null proxy (not None) under cppyy
+        if ws is None or not ws:
+            f.Close()
+            raise ValueError(f'Workspace {ws_name} not found in {file_name}')
+        return ws
 
     # Non-breaking snake_case aliases for public API.
     get_residuals = getResiduals
