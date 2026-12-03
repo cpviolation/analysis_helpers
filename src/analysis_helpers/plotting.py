@@ -2,6 +2,7 @@ import awkward as ak
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
+import warnings
 import numpy as np
 import mplhep
 import math
@@ -397,7 +398,7 @@ def plot_hist2d(x, y, ax=None,
         fig.tight_layout()
         return fig, ax
     except Exception as e:
-        print(f"Warning: tight_layout() failed due to: {e}")
+        warnings.warn(f"tight_layout() failed due to: {e}", RuntimeWarning)
         return ax
     
 
@@ -408,28 +409,28 @@ def plot_dalitz(m1, m2, xlab='', ylab='', masses=None, boundary=False,
     Basically it is a 2d plotting function, but when the `masses` array is given (mother mass, mA, mB, mC), the boundary can also be shown. 
 
     Args:
-        m1 (_type_): _description_
-        m2 (_type_): _description_
-        xlab (str, optional): _description_. Defaults to ''.
-        ylab (str, optional): _description_. Defaults to ''.
-        masses (list, optional): _description_. Defaults to None (no boundary information).
-        boundary (bool, optional): _description_. Defaults to False.
-        weights (_type_, optional): _description_. Defaults to None.
-        log (bool, optional): _description_. Defaults to False.
-        logz (bool, optional): _description_. Defaults to False.
-        bininfo (bool, optional): _description_. Defaults to False.
-        ax (_type_, optional): _description_. Defaults to None.
+        m1 (array): squared invariant mass on the x axis
+        m2 (array): squared invariant mass on the y axis
+        xlab (str, optional): x axis label. Defaults to ''.
+        ylab (str, optional): y axis label. Defaults to ''.
+        masses (list, optional): [mother, m1, m2, m3] masses, needed to draw the boundary. Defaults to None.
+        boundary (bool, optional): draw the kinematic boundary (requires `masses`). Defaults to False.
+        weights (array, optional): per-event weights. Defaults to None.
+        log (bool, optional): log scale on both axes. Defaults to False.
+        logz (bool, optional): log scale on the color axis. Defaults to False.
+        bininfo (bool, optional): also return the histogram and its bin edges. Defaults to False.
+        ax (axis, optional): axis of an already existing figure. Defaults to None.
 
     Raises:
-        ValueError: _description_
-        ValueError: _description_
+        ValueError: if `boundary` is requested without exactly four `masses`
+        ValueError: if the mother mass is smaller than the sum of the daughters masses
 
     Returns:
-        _type_: _description_
+        tuple: (fig, ax), or (fig, ax, xedges, yedges, histogram) if `bininfo` is True
     """    
     # awkward to numpy if needed
-    m1a = m1.to_numpy() if m1 is ak.highlevel.Array else m1
-    m2a = m2.to_numpy() if m2 is ak.highlevel.Array else m2
+    m1a = m1.to_numpy() if isinstance(m1, ak.highlevel.Array) else m1
+    m2a = m2.to_numpy() if isinstance(m2, ak.highlevel.Array) else m2
     
     nan_indices = np.isnan(m1a) | np.isnan(m2a)
     
@@ -750,7 +751,7 @@ def plot_efficiency_with_distribution(passed, total,
         fig.tight_layout()
         return fig, (ax, ax2)
     except Exception as e:
-        print(f"Warning: tight_layout() failed due to: {e}")
+        warnings.warn(f"tight_layout() failed due to: {e}", RuntimeWarning)
         return (ax, ax2)
 
 
@@ -812,7 +813,6 @@ def plot_asymmetry2d(arr1, arr2,
     # calculate asymmetry (NaN in the bins where both samples are empty)
     asym, _ = get_asymmetry_array(harr1[0].flatten(), harr2[0].flatten(),
                                   sumw2_1, sumw2_2)
-    #asym_err = [asym - asym_unc, asym + asym_unc]
     # plot asymmetry
     # build efficiency matrix
     asym_matrix = np.transpose(np.reshape(asym, (xbins,ybins)))
@@ -930,7 +930,7 @@ def plot_2darray(data, xbins=None, ybins=None, zrange=None,
         fig.tight_layout()
         return fig, ax
     except Exception as e:
-        print(f"Warning: tight_layout() failed due to: {e}")
+        warnings.warn(f"tight_layout() failed due to: {e}", RuntimeWarning)
         return ax
 
 
@@ -966,7 +966,7 @@ def plot_graph(x, y, xerr=None, yerr=None, xlabel='', ylabel='', title='', ax=No
         fig.tight_layout()
         return fig, ax
     except Exception as e:
-        print(f"Warning: tight_layout() failed due to: {e}")
+        warnings.warn(f"tight_layout() failed due to: {e}", RuntimeWarning)
         return ax
 
 

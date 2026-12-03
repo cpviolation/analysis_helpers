@@ -1,4 +1,3 @@
-#import awkward as ak
 import numpy as np
 import scipy.constants
 import vector
@@ -64,9 +63,6 @@ def doca(Ax,Ay,Az,Atx,Aty,
     secondBB =  Btx * Btx + Bty * Bty + 1.
     secondAB = -Atx * Btx - Aty * Bty - 1.
     det = secondAA * secondBB - secondAB * secondAB
-    #ret = -1.
-    #if type(det) == ak.highlevel.Array: det = det.to_numpy()
-    #if np.abs(det) > 0:
     # parallel lines (det == 0) give NaN/inf instead of raising warnings
     with np.errstate(divide="ignore", invalid="ignore"):
         secondinvAA =  np.divide(secondBB, det)

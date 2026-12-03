@@ -125,25 +125,28 @@ class DalitzPhaseSpace:
         return x[self.inside(x)]
 
     #
-    def unfiltered_sample(self, size, maximum=None):
+    def unfiltered_sample(self, size, maximum=None, rng=None):
         """
-        Return TF graph for uniform sample of point within phase space.
+        Return a uniform sample of points in the bounding box of the phase space.
           size     : number of _initial_ points to generate. Not all of them will fall into phase space,
                      so the number of points in the output will be <size.
           majorant : if supplied, add a 3rd dimension to the generated array which is
                      uniform number from 0 to majorant. Useful for accept-reject toy MC.
+          rng      : optional numpy Generator for reproducible samples. Defaults to the
+                     global ``np.random`` state.
         """
+        rng = np.random if rng is None else rng
         v = [
-            np.random.uniform(self.minab, self.maxab, size),
-            np.random.uniform(self.minbc, self.maxbc, size),
+            rng.uniform(self.minab, self.maxab, size),
+            rng.uniform(self.minbc, self.maxbc, size),
         ]
 
         if maximum is not None:
-            v += [np.random.uniform(0.0, maximum, size)]
+            v += [rng.uniform(0.0, maximum, size)]
         return np.stack(v, axis=1)
 
     #
-    def uniform_sample(self, size, maximum=None):
+    def uniform_sample(self, size, maximum=None, rng=None):
         """
         Generate uniform sample of point within phase space.
           size     : number of _initial_ points to generate. Not all of them will fall into phase space,
@@ -151,8 +154,9 @@ class DalitzPhaseSpace:
           majorant : if supplied, add a 3rd dimension to the generated array which is
                      uniform number from 0 to majorant. Useful for accept-reject toy MC.
         The returned array is generated immediately using NumPy.
+        ``rng`` is an optional numpy Generator (see :meth:`unfiltered_sample`).
         """
-        return self.filter(self.unfiltered_sample(size, maximum))
+        return self.filter(self.unfiltered_sample(size, maximum, rng))
 
     
     def rectangular_grid_sample(self, size_ab, size_bc, space_to_sample="DP"):
@@ -508,7 +512,7 @@ class DecayTimePhaseSpace:
         return x[self.inside(x)]
 
     # ------------------------------------------------------------------
-    def unfiltered_sample(self, size: int, maximum=None) -> np.ndarray:
+    def unfiltered_sample(self, size: int, maximum=None, rng=None) -> np.ndarray:
         """Generate *size* points; returns shape (size, 1) [or (size, 2) with majorant].
 
         Decay times are drawn via the truncated inverse-CDF
@@ -517,17 +521,18 @@ class DecayTimePhaseSpace:
         If ``maximum`` is given, an extra uniform(0, maximum) column is appended
         (classic majorant column for accept-reject MC).
         """
-        u = np.random.uniform(0.0, 1.0, size)
+        rng = np.random if rng is None else rng
+        u = rng.uniform(0.0, 1.0, size)
         span = -np.expm1(-(self.tmax - self.tmin) / self.tau)  # 1 if tmax=inf
         t = self.tmin - self.tau * np.log1p(-u * span)         # numerically stable
         cols = [t[:, np.newaxis]]
         if maximum is not None:
-            cols.append(np.random.uniform(0.0, maximum, (size, 1)))
+            cols.append(rng.uniform(0.0, maximum, (size, 1)))
         return np.concatenate(cols, axis=1)
 
-    def uniform_sample(self, size: int, maximum=None) -> np.ndarray:
+    def uniform_sample(self, size: int, maximum=None, rng=None) -> np.ndarray:
         """Filtered sample — all points already satisfy tmin < t < tmax by construction."""
-        return self.filter(self.unfiltered_sample(size, maximum))
+        return self.filter(self.unfiltered_sample(size, maximum, rng))
 
     # ------------------------------------------------------------------
     def t(self, sample: np.ndarray) -> np.ndarray:
@@ -572,19 +577,21 @@ class CombinedPhaseSpace:
         return x[self.inside(x)]
 
     # ------------------------------------------------------------------
-    def unfiltered_sample(self, size: int, maximum=None) -> np.ndarray:
+    def unfiltered_sample(self, size: int, maximum=None, rng=None) -> np.ndarray:
         """Generate *size* combined points.
 
         ``maximum`` is forwarded to ``phsp2`` (majorant column for accept-reject),
-        consistently with the TF original.
+        consistently with the TF original. ``rng`` is an optional numpy Generator.
         """
-        s1 = self.phsp1.unfiltered_sample(size)          # (size, d1)
-        s2 = self.phsp2.unfiltered_sample(size, maximum) # (size, d2[+1])
+        # only forward ``rng`` when given, so custom phase spaces without it keep working
+        kw = {} if rng is None else {"rng": rng}
+        s1 = self.phsp1.unfiltered_sample(size, **kw)          # (size, d1)
+        s2 = self.phsp2.unfiltered_sample(size, maximum, **kw) # (size, d2[+1])
         if s1.ndim == 1:
             s1 = s1[:, np.newaxis]
         if s2.ndim == 1:
             s2 = s2[:, np.newaxis]
         return np.concatenate([s1, s2], axis=1)
 
-    def uniform_sample(self, size: int, maximum=None) -> np.ndarray:
-        return self.filter(self.unfiltered_sample(size, maximum))
+    def uniform_sample(self, size: int, maximum=None, rng=None) -> np.ndarray:
+        return self.filter(self.unfiltered_sample(size, maximum, rng))

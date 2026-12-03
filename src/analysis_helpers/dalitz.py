@@ -18,13 +18,7 @@ def cos_helicity_angle_dalitz(m2ab, m2bc, md, ma, mb, mc):
     ma2 = ma ** 2
     mb2 = mb ** 2
     mc2 = mc ** 2
-    #m2ac = md2 + ma2 + mb2 + mc2 - m2ab - m2bc
     mab = np.sqrt(m2ab)
-    #mac = np.sqrt(m2ac)
-    #mbc = np.sqrt(m2bc)
-    #p2a = 0.25 / md2 * (md2 - (mbc + ma) ** 2) * (md2 - (mbc - ma) ** 2)
-    #p2b = 0.25 / md2 * (md2 - (mac + mb) ** 2) * (md2 - (mac - mb) ** 2)
-    #p2c = 0.25 / md2 * (md2 - (mab + mc) ** 2) * (md2 - (mab - mc) ** 2)
     eb = (m2ab - ma2 + mb2) / 2.0 / mab
     ec = (md2 - m2ab - mc2) / 2.0 / mab
     pb = np.sqrt(eb ** 2 - mb2)
@@ -220,7 +214,6 @@ class DalitzKinematics:
         """
         if len(daughters_indices) != 2:
             raise ValueError('Two daughters indices are required')
-        # m1Sq = self.daughters_masses[daughters_indices[0]]**2
         m2Sq = self.daughters_masses[daughters_indices[1]]**2
         m3Sq = self.daughters_masses[self.otherDaughter(daughters_indices)]**2
         mSqMin = self.mSqMin(daughters_indices)
@@ -231,3 +224,12 @@ class DalitzKinematics:
         Ymin = np.power(Est2+Est3, 2) - np.power(np.sqrt(Est2*Est2-m2Sq) + np.sqrt(Est3*Est3-m3Sq),2)
         Ymax = np.power(Est2+Est3, 2) - np.power(np.sqrt(Est2*Est2-m2Sq) - np.sqrt(Est3*Est3-m3Sq),2)
         return (mSq, Ymin, Ymax)
+
+    # snake_case aliases (the camelCase names are kept for backward compatibility)
+    other_daughter = otherDaughter
+    m_sq_min = mSqMin
+    m_sq_max = mSqMax
+    e_star2 = EStar2
+    e_star3 = EStar3
+    other_mass_sq = OtherMassSq
+    contour = Contour

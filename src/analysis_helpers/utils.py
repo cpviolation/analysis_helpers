@@ -1,3 +1,4 @@
+import contextlib
 import fnmatch
 import os
 import subprocess
@@ -7,10 +8,13 @@ import numpy as np
 
 
 def run_command(command, input_text=None):
-    """Execute a shell command and return the completed subprocess result.
+    """Execute a command and return the completed subprocess result.
+
+    A string is run through the shell (``shell=True``, as before), so never pass
+    untrusted input that way. A list/tuple of arguments is run without a shell.
 
     Args:
-        command (str): the shell command to execute
+        command (str | list[str]): the shell command string, or the argument list
         input_text (str, optional): the input text to the command. Defaults to None.
 
     Returns:
@@ -23,7 +27,7 @@ def run_command(command, input_text=None):
         command,
         input=input_text,
         text=True,
-        shell=True,
+        shell=isinstance(command, str),
         check=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -34,11 +38,26 @@ def get_temporary_file_name():
     """Creates a temporary file name
 
     Returns:
-        str: the temporary file name
+        str: the temporary file name. The file is created and NOT deleted: the
+        caller must remove it (see :func:`temporary_file_name`).
     """
     with tempfile.NamedTemporaryFile(delete=False) as temp_file:
         temp_file_name = temp_file.name
     return temp_file_name
+
+
+@contextlib.contextmanager
+def temporary_file_name():
+    """Context manager yielding a temporary file name, removed on exit.
+
+    Unlike :func:`get_temporary_file_name`, the file does not outlive the block.
+    """
+    name = get_temporary_file_name()
+    try:
+        yield name
+    finally:
+        if os.path.exists(name):
+            os.remove(name)
 
 
 def get_matching_files(directory, pattern):
