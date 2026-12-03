@@ -30,7 +30,7 @@ jobs:
         run: uv pip install --system ".[test]"
 
       - name: Run test suite
-        run: pytest tests --cov=analysis_helpers --cov-report=term-missing --cov-report=xml
+        run: pytest tests --cov=hepbox --cov-report=term-missing --cov-report=xml
 
       - name: Publish coverage summary
         run: |
@@ -56,7 +56,7 @@ jobs:
     env:
       # makes tests/test_root_ci.py fail if ROOT is missing, so this job can
       # never silently fall back to the no-ROOT code paths
-      ANALYSIS_HELPERS_REQUIRE_ROOT: "1"
+      HEPBOX_REQUIRE_ROOT: "1"
 
     defaults:
       run:
@@ -69,7 +69,7 @@ jobs:
       - name: Set up conda environment with ROOT
         uses: mamba-org/setup-micromamba@v2
         with:
-          environment-name: analysis-helpers-root
+          environment-name: hepbox-root
           create-args: >-
             python=3.12
             root
@@ -97,7 +97,7 @@ jobs:
           pip install ".[test]"
 
       - name: Run test suite
-        run: pytest tests --cov=analysis_helpers --cov-report=term-missing --cov-report=xml
+        run: pytest tests --cov=hepbox --cov-report=term-missing --cov-report=xml
 
       - name: Publish coverage summary
         run: |

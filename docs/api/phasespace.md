@@ -1,3 +1,3 @@
 # phasespace
 
-::: analysis_helpers.phasespace
+::: hepbox.phasespace

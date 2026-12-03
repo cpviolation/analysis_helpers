@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from analysis_helpers import plotting as p
+from hepbox import plotting as p
 
 
 @pytest.fixture(autouse=True)

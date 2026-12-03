@@ -3,7 +3,7 @@
 !!! note "ROOT required"
     Everything on this page needs PyROOT. See [Installation](../installation.md#root-is-optional).
 
-`analysis_helpers.fit` adds a thin layer over RooFit for the parts of a fit
+`hepbox.fit` adds a thin layer over RooFit for the parts of a fit
 that are repetitive or error-prone:
 
 - **`FitModels`** builds commonly used PDFs in a `RooWorkspace`, with sensible
@@ -16,13 +16,13 @@ that are repetitive or error-prone:
 
 ```python
 import ROOT as r
-from analysis_helpers.fit import FitModels, FitUtils, FitAnalyser, WS
+from hepbox.fit import FitModels, FitUtils, FitAnalyser, WS
 
 fm, fu = FitModels(), FitUtils()
 ```
 
 !!! warning "Importing `fit` sets a plotting style"
-    `import analysis_helpers.fit` calls `mplhep.style.use("LHCb2")`, which
+    `import hepbox.fit` calls `mplhep.style.use("LHCb2")`, which
     changes matplotlib's global style for the whole session. Set your own style
     after the import if you need a different one
     ([issue #33](https://github.com/cpviolation/analysis_helpers/issues/33)).
@@ -109,7 +109,7 @@ res = fu.fitToData(model, data, kSilent=True)
 res.status(), res.covQual()     # 0 and 3 for a good fit
 ```
 
-[`fitToData`][analysis_helpers.fit.FitUtils.fitToData] is more than
+[`fitToData`][hepbox.fit.FitUtils.fitToData] is more than
 `model.fitTo(data)`:
 
 1. It refits until the status is 0 **and** the covariance matrix is accurate
@@ -126,10 +126,10 @@ res.status(), res.covQual()     # 0 and 3 for a good fit
 res = fu.fitToData(model, sw_data, roofit_options=[r.RooFit.AsymptoticError(True)])
 ```
 
-[`fitToDataAlt`][analysis_helpers.fit.FitUtils.fitToDataAlt] exposes more
+[`fitToDataAlt`][hepbox.fit.FitUtils.fitToDataAlt] exposes more
 switches as keyword arguments: `nthreads`, `range`, `constraints`,
 `kExtended`, `poissonError`, `kAsymptotic`.
-[`Fit`][analysis_helpers.fit.FitUtils.Fit] drives `RooMinimizer` directly,
+[`Fit`][hepbox.fit.FitUtils.Fit] drives `RooMinimizer` directly,
 for when you need control over the minimisation steps.
 
 ## Saving and checking results
@@ -151,7 +151,7 @@ d["variables"]["nsig"]   # {'val': 5052.8, 'err': 119.8, 'range': [0, 50000], ..
 d["status"]              # {'FitStatus': '0', 'CovQuality': '3', 'EDM': '...'}
 ```
 
-[`check_variable`][analysis_helpers.fit.FitUtils.check_variable] gives each
+[`check_variable`][hepbox.fit.FitUtils.check_variable] gives each
 floating parameter a code: **1** if it is within 1 % of the range width from a
 limit, **2** if its value ± `z`·error crosses a limit, **3** if both. A
 parameter at a limit usually means the range is too narrow or the component
@@ -194,7 +194,7 @@ can = fu.plotFitAndResiduals(frame, semilog=True)  # same in ROOT: {"canvas": TC
 
 `plotFitAndResidualsMPL` converts every curve on the frame to matplotlib,
 keeping ROOT's line colours and styles, so the output fits into a
-matplotlib-based workflow. [`pull_array`][analysis_helpers.fit.FitUtils.pull_array]
+matplotlib-based workflow. [`pull_array`][hepbox.fit.FitUtils.pull_array]
 gives the pulls as NumPy arrays. `PlotResiduals2D` draws the 2D residuals:
 
 ```python
@@ -254,17 +254,17 @@ soft-pion combinatorial background in $D^{*}$ decays):
 
 Both have analytical integrals. They are built when ROOT is found at install
 time. Their library and dictionary files are installed in
-`analysis_helpers/_cpp/` next to a small pybind11 module. Check that they are
+`hepbox/_cpp/` next to a small pybind11 module. Check that they are
 available:
 
 ```python
-import analysis_helpers as ah
+import hepbox as ah
 ah.evaluate_threshold is not None          # True if the native module loaded
 ah.evaluate_threshold(2.0, 1.0, 1.5)       # RooThreshold at x=2, threshold 1, alpha 1.5 (smoke test)
 ```
 
 To use the classes in a library you built yourself, load it with
-[`root_helpers.LoadCompiledLibraries([path])`][analysis_helpers.root_helpers.LoadCompiledLibraries].
+[`root_helpers.LoadCompiledLibraries([path])`][hepbox.root_helpers.LoadCompiledLibraries].
 After that, `r.RooThreshold` is available. If the classes are not available,
 `DmBackground` raises a `ValueError` that says so.
 

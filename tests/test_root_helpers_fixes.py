@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import uproot
 
-from analysis_helpers import _root_import, root_helpers as rh
+from hepbox import _root_import, root_helpers as rh
 
 needs_root = pytest.mark.skipif(not rh.is_root_available(), reason="PyROOT not available")
 

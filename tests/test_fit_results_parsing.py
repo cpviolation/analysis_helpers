@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import analysis_helpers.fit as fit
+import hepbox.fit as fit
 
 SAMPLE = """\
 x =  0.50000 L(0 - 10) B(50) // [GeV]

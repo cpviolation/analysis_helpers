@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from analysis_helpers.binning import (
+from hepbox.binning import (
     adaptive_bin_edges,
 )
 
@@ -16,7 +16,7 @@ def test_adaptive_bin_edges_respects_requested_range():
     assert np.all(np.diff(edges) >= 0)
 
 
-from analysis_helpers.binning import (  # noqa: E402
+from hepbox.binning import (  # noqa: E402
     adaptive_bin_edges_2d,
     get_bin_from_edges,
     get_bin_id,
@@ -113,7 +113,7 @@ def test_get_bin_id_2d_validates_shape():
 
 
 # --- upper-edge convention: the last bin of every axis / nested level is closed ---
-from analysis_helpers.binning import adaptive_bin_edges_3d, get_bin_id_3d
+from hepbox.binning import adaptive_bin_edges_3d, get_bin_id_3d
 
 
 def test_get_bin_id_upper_edge_and_nan():
@@ -177,7 +177,7 @@ def test_adaptive_bin_edges_3d_requires_bins_or_target():
 
 def test_adaptive_bin_edges_3d_zero_std_falls_back_to_equal():
     import numpy as np
-    from analysis_helpers.binning import adaptive_bin_edges_3d, get_bin_id_3d
+    from hepbox.binning import adaptive_bin_edges_3d, get_bin_id_3d
     rng = np.random.default_rng(0)
     xyz = np.column_stack([rng.normal(size=2000), rng.normal(size=2000), np.ones(2000)])
     res = adaptive_bin_edges_3d(xyz, target_events_per_3d_bin=100, strategy="proportional")

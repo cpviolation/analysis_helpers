@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from analysis_helpers.selection_metrics import (
+from hepbox.selection_metrics import (
     calculate_significance_and_purity,
     calculate_significance_and_puritySW,
     purity,
@@ -11,7 +11,7 @@ from analysis_helpers.selection_metrics import (
     significance_and_purity_valuesSW,
     significance_purity,
 )
-from analysis_helpers.statistics import covariance_from_correlation, unc_ratio
+from hepbox.statistics import covariance_from_correlation, unc_ratio
 
 
 def test_covariance_from_correlation_percent():

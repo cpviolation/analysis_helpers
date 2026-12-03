@@ -1,6 +1,6 @@
 """HEP-specific plots (Dalitz, efficiency, asymmetry, selection metrics).
 
-Re-exported from :mod:`analysis_helpers.plotting`.
+Re-exported from :mod:`hepbox.plotting`.
 """
 import awkward as ak
 import matplotlib as mpl

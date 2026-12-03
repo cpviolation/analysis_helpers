@@ -1,3 +1,3 @@
 # asymmetry
 
-::: analysis_helpers.asymmetry
+::: hepbox.asymmetry

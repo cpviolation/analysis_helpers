@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from analysis_helpers.utils import get_matching_files, get_temporary_file_name, run_command
+from hepbox.utils import get_matching_files, get_temporary_file_name, run_command
 
 
 def test_run_command_returns_completed_process():

@@ -10,7 +10,7 @@ def _run(code):
 
 def test_package_import_does_not_load_heavy_dependencies():
     res = _run("""
-        import sys, analysis_helpers
+        import sys, hepbox
         heavy = [m for m in ('ROOT', 'uproot', 'pandas', 'matplotlib', 'awkward') if m in sys.modules]
         print(','.join(heavy))
     """)
@@ -20,7 +20,7 @@ def test_package_import_does_not_load_heavy_dependencies():
 
 def test_submodules_and_helpers_remain_accessible():
     res = _run("""
-        import analysis_helpers as ah
+        import hepbox as ah
         assert callable(ah.is_root_available) and callable(ah.require_root)
         assert isinstance(ah.is_root_available(), bool)
         assert ah.root_helpers.is_root_available() == ah.is_root_available()

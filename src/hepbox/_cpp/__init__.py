@@ -1,4 +1,4 @@
-"""Native C++ extension namespace for analysis_helpers."""
+"""Native C++ extension namespace for hepbox."""
 
 from ._core import evaluate_threshold, evaluate_threshold_dacp
 

@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Behaviour changes
+
+- **The package is renamed from `analysis_helpers` to `hepbox`** (distribution, import name
+  and compiled libraries). Replace `import analysis_helpers` with `import hepbox` and
+  `pip install analysis_helpers` with `pip install hepbox`. The environment variable
+  `ANALYSIS_HELPERS_REQUIRE_ROOT` is now `HEPBOX_REQUIRE_ROOT`, and the CMake options
+  `ANALYSIS_HELPERS_*` are now `HEPBOX_*`. The GitHub repository keeps its name.
+
 ## [0.2.1] - 2026-12-03
 
 This release fixes the open issues of the 0.2.0 review. Most entries below change numbers or

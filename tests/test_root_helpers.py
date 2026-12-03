@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import numpy as np
 
-from analysis_helpers import root_helpers
+from hepbox import root_helpers
 
 
 def test_ttree2array_reads_tree_defined_with_definetree():

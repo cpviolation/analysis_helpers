@@ -1,14 +1,14 @@
 # Binning
 
 Uniform bins waste statistics where the data are sparse and lose resolution
-where they are dense. `analysis_helpers.binning` builds **adaptive** bins with
+where they are dense. `hepbox.binning` builds **adaptive** bins with
 (close to) the same number of events in each, and assigns events to them.
 
 ## 1D
 
 ```python
 import numpy as np
-from analysis_helpers.binning import adaptive_bin_edges, get_bin_id
+from hepbox.binning import adaptive_bin_edges, get_bin_id
 
 rng = np.random.default_rng(0)
 t = rng.exponential(1.0, 10_000)
@@ -35,13 +35,13 @@ np.bincount(ids)                                   # [2000 2000 2000 2000 2000]
     event got `-1`.)
 
 For arbitrary (non-adaptive) edges,
-[`get_bin_from_edges`][analysis_helpers.binning.get_bin_from_edges] does the
+[`get_bin_from_edges`][hepbox.binning.get_bin_from_edges] does the
 same job.
 
 ## 2D: nested or independent
 
 ```python
-from analysis_helpers.binning import adaptive_bin_edges_2d, get_bin_id_2d
+from hepbox.binning import adaptive_bin_edges_2d, get_bin_id_2d
 
 xy = np.column_stack([t, rng.normal(size=t.size)])
 binning = adaptive_bin_edges_2d(xy, bins=(4, 3))
@@ -75,13 +75,13 @@ Pass the **same** `independent` flag to `get_bin_id_2d`. The flat ID is
 
 ## 3D
 
-[`adaptive_bin_edges_3d`][analysis_helpers.binning.adaptive_bin_edges_3d]
+[`adaptive_bin_edges_3d`][hepbox.binning.adaptive_bin_edges_3d]
 nests one level deeper: z edges are computed inside each (x, y) cell. Instead
 of fixing the number of bins per axis, you can ask for a target number of
 events per cell:
 
 ```python
-from analysis_helpers.binning import adaptive_bin_edges_3d, get_bin_id_3d
+from hepbox.binning import adaptive_bin_edges_3d, get_bin_id_3d
 
 xyz = np.column_stack([t, rng.normal(size=t.size), rng.uniform(size=t.size)])
 result = adaptive_bin_edges_3d(xyz, target_events_per_3d_bin=200, strategy="proportional")

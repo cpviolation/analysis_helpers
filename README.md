@@ -1,4 +1,4 @@
-# analysis_helpers
+# hepbox
 
 Utilities for analysis workflows, including optional ROOT-based helpers.
 
@@ -8,7 +8,7 @@ ROOT is optional. You can check whether PyROOT is available before calling
 ROOT-dependent functions.
 
 ```python
-from analysis_helpers import is_root_available
+from hepbox import is_root_available
 
 if is_root_available():
     # Safe to call ROOT-dependent functions/classes here
@@ -20,7 +20,7 @@ else:
 If you want to fail fast, use:
 
 ```python
-from analysis_helpers import require_root
+from hepbox import require_root
 
 require_root()  # Raises ImportError with a clear message when ROOT is missing
 ```
@@ -48,7 +48,7 @@ If you want this behavior everywhere in this repo, you can define an alias:
 alias uv='./scripts/uv-root'
 ```
 
-If a notebook loading the `analysis_helpers` environment does not find `ROOT`, try running the `uv-root sync` command and restarting the kernel.
+If a notebook loading the `hepbox` environment does not find `ROOT`, try running the `uv-root sync` command and restarting the kernel.
 
 ## Running the ROOT-dependent tests
 
@@ -60,7 +60,7 @@ Tests that need PyROOT are skipped when ROOT cannot be imported. To run them:
   Then `.venv-root/bin/python -m pytest`.
 - **In CI:** the `test (with ROOT)` job in `.github/workflows/tests.yml` installs
   ROOT from conda-forge and runs the whole suite. It sets
-  `ANALYSIS_HELPERS_REQUIRE_ROOT=1`, so a missing ROOT makes the job fail
+  `HEPBOX_REQUIRE_ROOT=1`, so a missing ROOT makes the job fail
   (`tests/test_root_ci.py`) instead of silently skipping the ROOT tests.
 
 ## scikit-build-core note

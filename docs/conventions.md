@@ -7,7 +7,7 @@ reference.
 
 **Arrays can be NumPy, awkward, or lists.** Functions that take event data
 convert awkward arrays and lists to NumPy internally (through
-[`utils.to_numpy`][analysis_helpers.utils.to_numpy]). pandas Series work
+[`utils.to_numpy`][hepbox.utils.to_numpy]). pandas Series work
 wherever a NumPy array does.
 
 **Functions are vectorised.** The kinematics, Dalitz and statistics helpers

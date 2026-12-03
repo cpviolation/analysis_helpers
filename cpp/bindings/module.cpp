@@ -30,7 +30,7 @@ double evaluate_threshold_dacp(double x_value, double kin_end_value, double alph
 }
 
 PYBIND11_MODULE(_core, m) {
-  m.doc() = "Python bindings for ROOT-based analysis_helpers classes";
+  m.doc() = "Python bindings for ROOT-based hepbox classes";
 
   m.def("evaluate_threshold", &evaluate_threshold,
         py::arg("x"), py::arg("kin_end"), py::arg("alpha"),

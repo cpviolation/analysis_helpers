@@ -4,13 +4,13 @@ import warnings
 import numpy as np
 import pytest
 
-from analysis_helpers.dalitz import DalitzKinematics
-from analysis_helpers.phasespace import (
+from hepbox.dalitz import DalitzKinematics
+from hepbox.phasespace import (
     CombinedPhaseSpace,
     DalitzPhaseSpace,
     DecayTimePhaseSpace,
 )
-from analysis_helpers.utils import run_command, temporary_file_name
+from hepbox.utils import run_command, temporary_file_name
 
 
 def test_run_command_string_and_list():
@@ -62,7 +62,7 @@ def test_dalitz_kinematics_snake_case_aliases():
 
 
 def test_unreadable_root_file_warns_and_is_skipped(tmp_path):
-    from analysis_helpers.io import _load_single_file_df
+    from hepbox.io import _load_single_file_df
 
     bad = tmp_path / "not_a_root_file.root"
     bad.write_text("garbage")

@@ -5,7 +5,7 @@ matplotlib.use("Agg")
 import numpy as np
 import pytest
 
-from analysis_helpers.plotting import (
+from hepbox.plotting import (
     create_subplots,
     histogram_with_error,
     plot_2darray,
@@ -101,7 +101,7 @@ def test_plot_2darray_handles_nan_and_existing_axis():
 
 def test_plot_asymmetry2d_empty_bins_weights_and_axis():
     import matplotlib.pyplot as plt
-    from analysis_helpers.plotting import plot_asymmetry2d
+    from hepbox.plotting import plot_asymmetry2d
 
     rng = np.random.default_rng(0)
     # all events in the lower-left corner so most bins are empty

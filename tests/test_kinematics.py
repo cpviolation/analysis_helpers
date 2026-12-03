@@ -3,7 +3,7 @@ import pytest
 import scipy.constants
 import vector
 
-from analysis_helpers.kinematics import (
+from hepbox.kinematics import (
     ctau,
     ctau_from_tau,
     dira,

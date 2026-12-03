@@ -1,6 +1,6 @@
 """Analysis of collections of fit-result files (``FitAnalyser``).
 
-Re-exported from :mod:`analysis_helpers.fit` for backward compatibility.
+Re-exported from :mod:`hepbox.fit` for backward compatibility.
 """
 import math
 import warnings

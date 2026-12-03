@@ -1,6 +1,6 @@
-# analysis_helpers
+# hepbox
 
-**analysis_helpers** is a toolbox for the parts of a high-energy-physics
+**hepbox** is a toolbox for the parts of a high-energy-physics
 analysis that every analysis rewrites: loading ntuples, choosing a binning,
 computing efficiencies and asymmetries with correct uncertainties, optimising a
 selection, working with three-body (Dalitz) kinematics, and running and
@@ -28,8 +28,8 @@ only load ROOT when you use them.
 
 ```python
 import numpy as np
-from analysis_helpers.efficiency import get_efficiency
-from analysis_helpers.plotting import plot_efficiency
+from hepbox.efficiency import get_efficiency
+from hepbox.plotting import plot_efficiency
 
 rng = np.random.default_rng(42)
 total = rng.exponential(2.0, 100_000)                    # e.g. a decay time, in ps

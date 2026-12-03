@@ -1,3 +1,3 @@
 # utils
 
-::: analysis_helpers.utils
+::: hepbox.utils

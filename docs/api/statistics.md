@@ -1,3 +1,3 @@
 # statistics
 
-::: analysis_helpers.statistics
+::: hepbox.statistics

@@ -1,7 +1,7 @@
 [project]
-name = "analysis_helpers"
+name = "hepbox"
 version = "0.2.1"
-description = "Add your description here"
+description = "Helpers for high-energy-physics analyses: data I/O, binning, kinematics, RooFit fits and plotting"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -47,7 +47,7 @@ build-backend = "scikit_build_core.build"
 
 [tool.scikit-build]
 # Keep Python package layout under src/ while enabling CMake-based builds.
-wheel.packages = ["src/analysis_helpers"]
+wheel.packages = ["src/hepbox"]
 
 [tool.scikit-build.cmake]
 version = ">=3.20"

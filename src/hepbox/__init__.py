@@ -1,8 +1,8 @@
-"""Public package API for analysis_helpers.
+"""Public package API for hepbox.
 
 Importing the package is cheap: heavy dependencies (ROOT, uproot, pandas,
 matplotlib) are only imported when a submodule that needs them is first used.
-Submodules stay reachable as attributes (``analysis_helpers.fit``, ...).
+Submodules stay reachable as attributes (``hepbox.fit``, ...).
 """
 
 import importlib
@@ -40,7 +40,7 @@ def require_root():
 
 
 def __getattr__(name):
-    # lazily expose submodules, so ``import analysis_helpers; analysis_helpers.fit`` still works
+    # lazily expose submodules, so ``import hepbox; hepbox.fit`` still works
     if name in _SUBMODULES:
         return importlib.import_module(f".{name}", __name__)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

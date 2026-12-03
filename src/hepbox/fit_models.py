@@ -1,6 +1,6 @@
 """RooFit model builders (``WS`` helper and ``FitModels``).
 
-Re-exported from :mod:`analysis_helpers.fit` for backward compatibility.
+Re-exported from :mod:`hepbox.fit` for backward compatibility.
 """
 from ._root_import import import_root_with_proxy
 r, _HAS_ROOT = import_root_with_proxy()

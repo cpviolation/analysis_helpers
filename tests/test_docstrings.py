@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "analysis_helpers"
+SRC = Path(__file__).resolve().parents[1] / "src" / "hepbox"
 MODULES = sorted(p for p in SRC.glob("*.py") if p.name != "__init__.py")
 # fully documented modules: every public function/class/method needs a docstring
 COMPLETE = ("dalitz.py", "phasespace.py", "selection_metrics.py")

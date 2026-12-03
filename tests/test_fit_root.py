@@ -4,7 +4,7 @@ import warnings
 import numpy as np
 import pytest
 
-import analysis_helpers.fit as fit
+import hepbox.fit as fit
 
 pytestmark = pytest.mark.skipif(not fit._HAS_ROOT, reason="PyROOT not available")
 

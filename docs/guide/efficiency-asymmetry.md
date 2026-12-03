@@ -2,13 +2,13 @@
 
 ## Efficiency in bins
 
-[`get_efficiency`][analysis_helpers.efficiency.get_efficiency] histograms the
+[`get_efficiency`][hepbox.efficiency.get_efficiency] histograms the
 `passed` and `total` samples with the same edges and returns the efficiency in
 each bin, with a lower and an upper bound:
 
 ```python
 import numpy as np
-from analysis_helpers.efficiency import get_efficiency
+from hepbox.efficiency import get_efficiency
 
 rng = np.random.default_rng(42)
 total = rng.exponential(2.0, 100_000)
@@ -42,20 +42,20 @@ removing mostly-negative candidates can push the raw ratio above 1. Bins with
 no events give NaN.
 
 If you already have the counts per bin, use
-[`get_efficiency_array(passed_counts, total_counts, sumw2_total=None)`][analysis_helpers.efficiency.get_efficiency_array]
-directly. [`get_sumw2`][analysis_helpers.efficiency.get_sumw2] computes the
+[`get_efficiency_array(passed_counts, total_counts, sumw2_total=None)`][hepbox.efficiency.get_efficiency_array]
+directly. [`get_sumw2`][hepbox.efficiency.get_sumw2] computes the
 per-bin $\sum w^2$ for it.
 
 The module also exposes the building blocks:
-[`wilson_interval`][analysis_helpers.efficiency.wilson_interval],
-[`binomial_error`][analysis_helpers.efficiency.binomial_error],
-[`weighted_quantile`][analysis_helpers.efficiency.weighted_quantile] and
-[`weighted_std`][analysis_helpers.efficiency.weighted_std].
+[`wilson_interval`][hepbox.efficiency.wilson_interval],
+[`binomial_error`][hepbox.efficiency.binomial_error],
+[`weighted_quantile`][hepbox.efficiency.weighted_quantile] and
+[`weighted_std`][hepbox.efficiency.weighted_std].
 
 ## Asymmetries
 
 For two yields $n_1$ and $n_2$ (for example $D^0$ and $\bar D^0$ counts per
-bin), [`get_asymmetry_array`][analysis_helpers.asymmetry.get_asymmetry_array]
+bin), [`get_asymmetry_array`][hepbox.asymmetry.get_asymmetry_array]
 returns
 
 $$
@@ -64,7 +64,7 @@ A = \frac{n_1 - n_2}{n_1 + n_2}, \qquad
 $$
 
 ```python
-from analysis_helpers.asymmetry import get_asymmetry_array
+from hepbox.asymmetry import get_asymmetry_array
 
 bins = np.linspace(-5, 5, 21)
 n_plus, _ = np.histogram(rng.normal(+0.02, 1, 50_000), bins=bins)
@@ -82,7 +82,7 @@ A, A_err = get_asymmetry_array(n_plus, n_minus)
 ## Ratios and covariances
 
 ```python
-from analysis_helpers.statistics import unc_ratio, covariance_from_correlation
+from hepbox.statistics import unc_ratio, covariance_from_correlation
 
 unc_ratio(100, 400)                    # 0.0280: uncertainty on 100/400, Poisson errors
 unc_ratio(100, 400, s1=12.0, s2=25.0)  # with explicit uncertainties
@@ -92,7 +92,7 @@ covariance_from_correlation(50, [1.0, 2.0])
 #  [1.0, 2.0]]
 ```
 
-[`unc_ratio`][analysis_helpers.statistics.unc_ratio] assumes the two
+[`unc_ratio`][hepbox.statistics.unc_ratio] assumes the two
 measurements are **independent**. For a ratio where the numerator is a
 subset of the denominator, use an efficiency instead.
 
@@ -108,8 +108,8 @@ subset of the denominator, use an efficiency instead.
 
 ## Plotting
 
-[`plot_efficiency`][analysis_helpers.plotting_hep.plot_efficiency],
-[`plot_efficiency2d`][analysis_helpers.plotting_hep.plot_efficiency2d],
-[`plot_efficiency_with_distribution`][analysis_helpers.plotting_hep.plot_efficiency_with_distribution]
-and [`plot_asymmetry2d`][analysis_helpers.plotting_hep.plot_asymmetry2d] call
+[`plot_efficiency`][hepbox.plotting_hep.plot_efficiency],
+[`plot_efficiency2d`][hepbox.plotting_hep.plot_efficiency2d],
+[`plot_efficiency_with_distribution`][hepbox.plotting_hep.plot_efficiency_with_distribution]
+and [`plot_asymmetry2d`][hepbox.plotting_hep.plot_asymmetry2d] call
 the functions above and draw the result. See [Plotting](plotting.md#efficiencies-and-asymmetries).

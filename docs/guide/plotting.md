@@ -1,9 +1,9 @@
 # Plotting
 
-`analysis_helpers.plotting` wraps matplotlib and
+`hepbox.plotting` wraps matplotlib and
 [mplhep](https://mplhep.readthedocs.io) for the plots an analysis makes
 again and again. It is split in two modules, both re-exported from
-`analysis_helpers.plotting`:
+`hepbox.plotting`:
 
 - [`plotting_basic`](../api/plotting.md#general-purpose): histograms, graphs,
   2D arrays, figure layout.
@@ -11,7 +11,7 @@ again and again. It is split in two modules, both re-exported from
   efficiencies, asymmetries, selection scans.
 
 ```python
-from analysis_helpers.plotting import plot_hist, plot_dalitz, plot_efficiency
+from hepbox.plotting import plot_hist, plot_dalitz, plot_efficiency
 ```
 
 ## Common behaviour
@@ -38,7 +38,7 @@ plot_vertical_lines(ax, [0.2, 3.0])          # mark cut values
 
 `plot_hist` also accepts the output of `np.histogram` (a `(counts, edges)`
 tuple) when the histogram already exists.
-[`histogram_with_error`][analysis_helpers.plotting_basic.histogram_with_error]
+[`histogram_with_error`][hepbox.plotting_basic.histogram_with_error]
 computes `(counts, edges), errors` without drawing (with `density=True`
 both are normalised). Its `error_model` is
 `"poisson"` (the default; $\sqrt{\sum w^2}$ for weighted data) or
@@ -78,12 +78,12 @@ treatment described in
 
 ## Selections
 
-- [`plot_significance_and_purity(scan, cuts)`][analysis_helpers.plotting_hep.plot_significance_and_purity]
+- [`plot_significance_and_purity(scan, cuts)`][hepbox.plotting_hep.plot_significance_and_purity]
   draws a cut scan (see [Optimising a selection](selection.md)). It returns
   `(fig, axs, ax2)`, or `(axs, ax2)` if you passed `axs`.
-- [`plot_removed(data, mask)`][analysis_helpers.plotting_hep.plot_removed]
+- [`plot_removed(data, mask)`][hepbox.plotting_hep.plot_removed]
   overlays the full sample and the part a selection removes.
-- [`plot_signal_and_backgrond_distributions`][analysis_helpers.plotting_hep.plot_signal_and_backgrond_distributions]
+- [`plot_signal_and_backgrond_distributions`][hepbox.plotting_hep.plot_signal_and_backgrond_distributions]
   shows a variable in the signal window and in the sidebands of another one,
   for a quick check of signal/background separation.
 

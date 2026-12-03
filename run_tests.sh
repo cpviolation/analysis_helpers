@@ -7,4 +7,4 @@ cd "$SCRIPT_DIR"
 "$SCRIPT_DIR/scripts/uv-root" sync --extra test
 source "$SCRIPT_DIR/.venv/bin/activate"
 
-pytest "$SCRIPT_DIR/tests" --cov=analysis_helpers --cov-report=term-missing --cov-report=xml
+pytest "$SCRIPT_DIR/tests" --cov=hepbox --cov-report=term-missing --cov-report=xml

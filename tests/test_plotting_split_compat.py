@@ -1,7 +1,7 @@
 """plotting was split into plotting_basic / plotting_hep: old names must keep working."""
 import inspect
 
-from analysis_helpers import plotting, plotting_basic, plotting_hep
+from hepbox import plotting, plotting_basic, plotting_hep
 
 
 def test_public_functions_are_reexported():

@@ -1,3 +1,3 @@
 # dalitz
 
-::: analysis_helpers.dalitz
+::: hepbox.dalitz

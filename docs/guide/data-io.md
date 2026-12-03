@@ -1,14 +1,14 @@
 # Loading data
 
-`analysis_helpers.io` reads ROOT ntuples with
+`hepbox.io` reads ROOT ntuples with
 [uproot](https://uproot.readthedocs.io), so you don't need ROOT for it. The
 one exception is [`get_rdf`](#rdataframe), which returns a ROOT `RDataFrame`.
 
 ## Finding the files
 
 ```python
-from analysis_helpers.utils import get_matching_files
-from analysis_helpers.io import reduce_data_files
+from hepbox.utils import get_matching_files
+from hepbox.io import reduce_data_files
 
 files = sorted(get_matching_files("/data/2024/MagDown", "*.root"))  # recursive, glob pattern
 files = reduce_data_files(files, nfiles=10, nstart=0)               # first 10, for a quick test
@@ -22,15 +22,15 @@ files. Use it to develop on a small subset and then drop the limit.
 
 | Function | Returns | Use it when |
 |---|---|---|
-| [`load_df_incremental`][analysis_helpers.io.load_df_incremental] | one `pandas.DataFrame` | You need a fixed set of branches from many files and want progress, threads and error tolerance. **The usual choice.** |
-| [`iter_file_dfs`][analysis_helpers.io.iter_file_dfs] | a generator of `(path, DataFrame)` | You process files one at a time (to reduce them, or because the total does not fit in memory). |
-| [`get_concat_df`][analysis_helpers.io.get_concat_df] | awkward array, NumPy dict or DataFrame | You want uproot's expressions or a glob filter on branch names. |
+| [`load_df_incremental`][hepbox.io.load_df_incremental] | one `pandas.DataFrame` | You need a fixed set of branches from many files and want progress, threads and error tolerance. **The usual choice.** |
+| [`iter_file_dfs`][hepbox.io.iter_file_dfs] | a generator of `(path, DataFrame)` | You process files one at a time (to reduce them, or because the total does not fit in memory). |
+| [`get_concat_df`][hepbox.io.get_concat_df] | awkward array, NumPy dict or DataFrame | You want uproot's expressions or a glob filter on branch names. |
 | [`get_rdf`](#rdataframe) | `ROOT.RDataFrame` | You want to stay in ROOT (requires PyROOT). |
 
 ### Many files into one DataFrame
 
 ```python
-from analysis_helpers.io import load_df_incremental
+from hepbox.io import load_df_incremental
 
 branches = ["D0_M", "D0_PT", "D0_IPCHI2_OWNPV", "piSoft_PT"]
 df = load_df_incremental(
@@ -51,7 +51,7 @@ runs.
 ### One file at a time
 
 ```python
-from analysis_helpers.io import iter_file_dfs
+from hepbox.io import iter_file_dfs
 
 for path, part in iter_file_dfs(files, branches, "DstToD0pi/DecayTree"):
     selected = part[part.D0_PT > 2000]
@@ -61,7 +61,7 @@ for path, part in iter_file_dfs(files, branches, "DstToD0pi/DecayTree"):
 ### uproot expressions and filters
 
 ```python
-from analysis_helpers.io import get_concat_df
+from hepbox.io import get_concat_df
 
 # either explicit expressions...
 arr = get_concat_df("DecayTree", files, branches=["D0_M", "D0_PT / 1000"], library="pd")
@@ -79,7 +79,7 @@ when an input changes:
 
 ```python
 import pandas as pd
-from analysis_helpers.io import cache_is_valid, load_df_incremental
+from hepbox.io import cache_is_valid, load_df_incremental
 
 cache = "cache/d0_2024.pkl"
 if cache_is_valid(files, cache):
@@ -89,14 +89,14 @@ else:
     df.to_pickle(cache)
 ```
 
-[`cache_is_valid`][analysis_helpers.io.cache_is_valid] returns `True` when the
+[`cache_is_valid`][hepbox.io.cache_is_valid] returns `True` when the
 cache exists and no input file is newer than it. Missing inputs are ignored.
 Any other error while checking modification times forces a rebuild.
 
 ## RDataFrame
 
 ```python
-from analysis_helpers.io import get_rdf
+from hepbox.io import get_rdf
 
 rdf = get_rdf("DecayTree", files, nfiles=5)
 h = rdf.Filter("D0_PT > 2000").Histo1D(("m", "", 100, 1800, 1930), "D0_M")
@@ -107,7 +107,7 @@ Pass a `dask.distributed.Client` as `daskclient` to get a distributed
 
 ## Configuration files
 
-[`load_selection_options`][analysis_helpers.io.load_selection_options] reads a
+[`load_selection_options`][hepbox.io.load_selection_options] reads a
 YAML file and removes stray newlines from every string, which is convenient
 for long cut strings written as folded YAML blocks:
 
@@ -119,10 +119,10 @@ d0_cuts: >
 ```
 
 ```python
-from analysis_helpers.io import load_selection_options
+from hepbox.io import load_selection_options
 opts = load_selection_options("selection.yaml")
 rdf.Filter(opts["d0_cuts"])
 ```
 
-[`load_data`][analysis_helpers.io.load_data] reads a plain text file into a
+[`load_data`][hepbox.io.load_data] reads a plain text file into a
 list of lines, for example a list of input files.
