@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(hepbox VERSION 0.2.1 LANGUAGES CXX)
+project(hepbox VERSION 0.3.0 LANGUAGES CXX)
 
 # Base C++ toolchain defaults for future native modules/classes.
 set(CMAKE_CXX_STANDARD 17)

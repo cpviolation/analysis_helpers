@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Fixed
 
 - **`resultsToDictionary`, `IsGoodFit`, `searchForFitProblems` and `FitAnalyser` now read the
@@ -24,7 +26,9 @@ All notable changes to this project are documented here. The format follows
   and compiled libraries). Replace `import analysis_helpers` with `import hepbox` and
   `pip install analysis_helpers` with `pip install hepbox`. The environment variable
   `ANALYSIS_HELPERS_REQUIRE_ROOT` is now `HEPBOX_REQUIRE_ROOT`, and the CMake options
-  `ANALYSIS_HELPERS_*` are now `HEPBOX_*`. The GitHub repository keeps its name.
+  `ANALYSIS_HELPERS_*` are now `HEPBOX_*`. The GitHub repository is renamed to
+  `cpviolation/hepbox` and the documentation moves to `https://cpviolation.github.io/hepbox`;
+  the old Pages URL does not redirect.
 
 ## [0.2.1] - 2026-12-03
 
