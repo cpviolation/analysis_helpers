@@ -356,7 +356,9 @@ def get_bin_id_2d(a, binning, independent=False):
             bin_ids_y = np.digitize(npa[mask_x,1], binning[1][i]) - 1
             # Set candidates outside the bin edges to -1
             bin_ids_y[(npa[mask_x,1] < binning[1][i][0]) | (npa[mask_x,1] >= binning[1][i][-1])] = -1
-            bin_ids_2d[mask_x] = i*(len(binning[1][i])-1) + bin_ids_y
+            # events outside the y edges of this x bin stay at -1
+            bin_ids_2d[mask_x] = np.where(
+                bin_ids_y >= 0, i*(len(binning[1][i])-1) + bin_ids_y, -1)
     return bin_ids_2d
 
 
