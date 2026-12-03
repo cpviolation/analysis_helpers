@@ -90,9 +90,11 @@ jobs:
           python -c "import ROOT; print('PyROOT', ROOT.gROOT.GetVersion())"
 
       - name: Install package and test dependencies
+        # Not an editable install: only a regular build compiles and installs
+        # the native extension (C++ classes + bindings), which the tests import.
         run: |
           export CMAKE_PREFIX_PATH="$CONDA_PREFIX"
-          pip install -e ".[test]"
+          pip install ".[test]"
 
       - name: Run test suite
         run: pytest tests --cov=analysis_helpers --cov-report=term-missing --cov-report=xml
