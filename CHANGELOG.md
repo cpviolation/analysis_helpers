@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Behaviour changes
 
+- **Importing `hepbox.fit` no longer sets the `LHCb2` matplotlib style** (#33).
+  `plotFitAndResidualsMPL` applies the style to its own figure only, and the new
+  `hepbox.use_lhcb_style()` sets it for the whole session. Code that relied on the style after
+  `import hepbox.fit` (other plots, or axes passed to `plotFitAndResidualsMPL`) should call
+  `hepbox.use_lhcb_style()`.
 - **The package is renamed from `analysis_helpers` to `hepbox`** (distribution, import name
   and compiled libraries). Replace `import analysis_helpers` with `import hepbox` and
   `pip install analysis_helpers` with `pip install hepbox`. The environment variable

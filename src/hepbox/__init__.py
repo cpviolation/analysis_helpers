@@ -16,6 +16,7 @@ except ImportError:  # pragma: no cover - optional native extension
 __all__ = [
     "is_root_available",
     "require_root",
+    "use_lhcb_style",
     "evaluate_threshold",
     "evaluate_threshold_dacp",
 ]
@@ -31,6 +32,16 @@ def is_root_available():
     """Return whether PyROOT can be imported."""
     from .root_helpers import is_root_available as _impl
     return _impl()
+
+
+def use_lhcb_style():
+    """Set the mplhep ``LHCb2`` style for the whole matplotlib session.
+
+    Importing ``hepbox.fit`` no longer does this. ``plotFitAndResidualsMPL`` applies
+    the style to its own figure only; call this to get it for every plot.
+    """
+    import mplhep
+    mplhep.style.use("LHCb2")
 
 
 def require_root():

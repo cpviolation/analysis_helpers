@@ -401,3 +401,21 @@ def test_save_fit_results_roundtrips_through_results_to_dictionary(fu, tmp_path,
     assert d["status"]["FitStatus"] == str(res.statusCodeHistory(0))
     assert d["status"]["CovQuality"] == str(res.covQual())
     assert fu.IsGoodFit(fname) == (res.status() == 0 and res.covQual() == 3)
+
+
+def test_plot_fit_and_residuals_mpl_applies_style_to_its_figure_only(fu):
+    # issue #33: the LHCb2 style must not leak into the global matplotlib state
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    m = build()
+    res = fu.Fit(m["model"], m["data"], kSilent=True)
+    frame = m["x"].frame()
+    m["data"].plotOn(frame)
+    m["model"].plotOn(frame)
+    m["model"].plotOn(frame, fit.r.RooFit.Components("gs"))
+    before = dict(plt.rcParams)
+    fig, (ax1, ax2) = fu.plotFitAndResidualsMPL(frame)
+    assert dict(plt.rcParams) == before
+    assert fig is not None and ax2.get_ylim()[0] == 0
+    plt.close(fig)

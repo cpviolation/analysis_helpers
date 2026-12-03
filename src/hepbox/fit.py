@@ -10,7 +10,6 @@ import pandas as pd
 import uproot
 import matplotlib.pyplot as plt
 import mplhep
-mplhep.style.use('LHCb2')
 from array import array
 from .root_helpers import DefineTree, ROOT2MPLLineStyle, ROOT2MPLColor, ROOT2MPLText
 from .utils import get_temporary_file_name
@@ -305,6 +304,10 @@ class FitUtils:
     def plotFitAndResidualsMPL(self, frame, axes=None, labels=None):
         """Plot the fit results with the residuals using matplotlib
 
+        The LHCb2 mplhep style is applied to the figure created here only; the global
+        matplotlib style is not changed. Axes passed in with `axes` keep their own style.
+        Use `hepbox.use_lhcb_style()` to set the style for the whole session.
+
         Args:
             frame (RooPlot): the Roofit frame where the fit results will be plotted
             axes (axes, optional): axes where to plot. Defaults to None.
@@ -341,54 +344,55 @@ class FitUtils:
             if hasattr(uprf_any, 'close'):
                 uprf_any.close()
         data_errors = self._get_data_bin_errors(frame.getObject(0))
-        # Plotting
+        # Plotting (the LHCb2 style applies to this figure only, the global style is untouched)
         fig = None
-        if axes is None:
-        #     fig, ax = plt.subplots(2,1,figsize=(8,6),sharex=True, gridspec_kw={'height_ratios': [3, 1]})
-            fig = plt.figure()
-            gs = fig.add_gridspec(ncols=1,nrows=2,height_ratios=[1, 3],hspace=None)
-            # Create the axes and impose the sharing of the x axis
-            axs = gs.subplots(sharex='col')
-            if isinstance(axs, np.ndarray):
-                ax1, ax2 = axs.tolist()
+        with plt.style.context(mplhep.style.LHCb2):
+            if axes is None:
+            #     fig, ax = plt.subplots(2,1,figsize=(8,6),sharex=True, gridspec_kw={'height_ratios': [3, 1]})
+                fig = plt.figure()
+                gs = fig.add_gridspec(ncols=1,nrows=2,height_ratios=[1, 3],hspace=None)
+                # Create the axes and impose the sharing of the x axis
+                axs = gs.subplots(sharex='col')
+                if isinstance(axs, np.ndarray):
+                    ax1, ax2 = axs.tolist()
+                else:
+                    raise TypeError('Expected two matplotlib axes from GridSpec.subplots')
             else:
-                raise TypeError('Expected two matplotlib axes from GridSpec.subplots')
-        else:
-            ax1, ax2 = axes
-        # plot the histogram of the data
-        mplhep.histplot(his,yerr=data_errors,histtype='errorbar',color='black',label='data' if labels is None else labels[0],ax=ax2)
-        ax2.set_xlabel( ROOT2MPLText(frame.GetXaxis().GetTitle()) )
-        ax2.set_ylabel( ROOT2MPLText(frame.GetYaxis().GetTitle()) )
-        ax2.set_xlim(his[1][0],his[1][-1])
-        ax2.set_ylim(bottom=0)
-        # plot the model
-        for i, gr in enumerate(grs):
-            ax2.plot(gr['x'],gr['y'],
-                     linestyle=gr['linestyle'],
-                     color=gr['color'],
-                     label=gr['title'] if labels is None else (labels[i+1] if i+1<len(labels) else None))
-        ax2.legend()
-        # create the array of the pulls
-        pullA, bin_centers = self.pull_array(
-            his, grs[-1]['y'], scale_factor=1, data_errors=data_errors)
-        # set limits for the pull plot and label
-        ax1.set_xlim(his[1][0],his[1][-1])
-        ax1.set_ylim(-5,5)
-        ax1.set_ylabel('Pull')
-        # plot the pulls
-        ax1.bar(bin_centers, pullA, width=his[1][1]-his[1][0], edgecolor="white", linewidth=1)
-        # plot the lines at 0, +/- 3
-        ax1.plot(ax1.get_xlim(),[0,0],'k', lw=1)
-        ax1.plot(ax1.get_xlim(),[3,3]  ,'r', lw=1)
-        ax1.plot(ax1.get_xlim(),[-3,-3],'r', lw=1)
-        # remove x-axis labels from ax1 (residuals plot)
-        ax1.set_xticklabels([])
-        # add legend
-        ax2.legend()
-        # add chi2 with automatic positioning
-        ax2.annotate(r'$\chi^2/n_{dof}$ = '+f'{np.square(pullA).sum():.1f}/{his[1].size-2}', 
-                    xy=(0.98, 0.98), xycoords='axes fraction',
-                    fontsize=24, ha='right', va='top')
+                ax1, ax2 = axes
+            # plot the histogram of the data
+            mplhep.histplot(his,yerr=data_errors,histtype='errorbar',color='black',label='data' if labels is None else labels[0],ax=ax2)
+            ax2.set_xlabel( ROOT2MPLText(frame.GetXaxis().GetTitle()) )
+            ax2.set_ylabel( ROOT2MPLText(frame.GetYaxis().GetTitle()) )
+            ax2.set_xlim(his[1][0],his[1][-1])
+            ax2.set_ylim(bottom=0)
+            # plot the model
+            for i, gr in enumerate(grs):
+                ax2.plot(gr['x'],gr['y'],
+                         linestyle=gr['linestyle'],
+                         color=gr['color'],
+                         label=gr['title'] if labels is None else (labels[i+1] if i+1<len(labels) else None))
+            ax2.legend()
+            # create the array of the pulls
+            pullA, bin_centers = self.pull_array(
+                his, grs[-1]['y'], scale_factor=1, data_errors=data_errors)
+            # set limits for the pull plot and label
+            ax1.set_xlim(his[1][0],his[1][-1])
+            ax1.set_ylim(-5,5)
+            ax1.set_ylabel('Pull')
+            # plot the pulls
+            ax1.bar(bin_centers, pullA, width=his[1][1]-his[1][0], edgecolor="white", linewidth=1)
+            # plot the lines at 0, +/- 3
+            ax1.plot(ax1.get_xlim(),[0,0],'k', lw=1)
+            ax1.plot(ax1.get_xlim(),[3,3]  ,'r', lw=1)
+            ax1.plot(ax1.get_xlim(),[-3,-3],'r', lw=1)
+            # remove x-axis labels from ax1 (residuals plot)
+            ax1.set_xticklabels([])
+            # add legend
+            ax2.legend()
+            # add chi2 with automatic positioning
+            ax2.annotate(r'$\chi^2/n_{dof}$ = '+f'{np.square(pullA).sum():.1f}/{his[1].size-2}', 
+                        xy=(0.98, 0.98), xycoords='axes fraction',
+                        fontsize=24, ha='right', va='top')
         if fig is None:
             return (ax1, ax2)
         return fig, (ax1, ax2)

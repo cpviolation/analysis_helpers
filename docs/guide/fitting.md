@@ -21,10 +21,12 @@ from hepbox.fit import FitModels, FitUtils, FitAnalyser, WS
 fm, fu = FitModels(), FitUtils()
 ```
 
-!!! warning "Importing `fit` sets a plotting style"
-    `import hepbox.fit` calls `mplhep.style.use("LHCb2")`, which
-    changes matplotlib's global style for the whole session. Set your own style
-    after the import if you need a different one
+!!! note "Plot style"
+    Importing `hepbox.fit` does not change matplotlib's style.
+    `plotFitAndResidualsMPL` applies the `LHCb2` mplhep style to the figure it
+    creates, and leaves the global style alone. Axes that you pass in with
+    `axes=` keep the style they were created with. To get the style for every
+    plot in the session, call `hepbox.use_lhcb_style()`
     ([issue #33](https://github.com/cpviolation/hepbox/issues/33)).
 
 ## Workspaces and the `WS` helper
