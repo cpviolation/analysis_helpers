@@ -57,9 +57,37 @@ def test_dira_zero_momentum_or_flight():
     assert dira(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0) == 0.0
 
 
-def test_opening_angle_parallel_and_perpendicular_slopes():
+def test_opening_angle_parallel_and_perpendicular():
     assert np.isclose(opening_angle(1.0, 2.0, 3.0, 2.0, 4.0, 6.0), 0.0)
     assert np.isclose(opening_angle(1.0, 0.0, 1.0, -1.0, 0.0, 1.0), np.pi / 2)
+
+
+def test_opening_angle_opposite_hemispheres_and_pz_zero():
+    assert np.isclose(opening_angle(1.0, 2.0, 3.0, -1.0, -2.0, -3.0), np.pi)
+    assert np.isclose(opening_angle(0.0, 0.0, 1.0, 0.0, 0.0, -1.0), np.pi)
+    assert np.isclose(opening_angle(1.0, 0.0, 0.0, 0.0, 1.0, 0.0), np.pi / 2)
+    assert np.isclose(opening_angle(1.0, 0.0, 0.0, 1.0, 0.0, 1.0), np.pi / 4)
+
+
+def test_opening_angle_matches_slope_formula_for_forward_vectors():
+    rng = np.random.default_rng(0)
+    p1 = rng.normal(size=(3, 200)) * [[1], [1], [0.1]] + [[0], [0], [5]]
+    p2 = rng.normal(size=(3, 200)) * [[1], [1], [0.1]] + [[0], [0], [5]]
+    t = lambda p: (p[0] / p[2], p[1] / p[2])
+    (t1x, t1y), (t2x, t2y) = t(p1), t(p2)
+    old = np.arccos(
+        np.clip(
+            (t1x * t2x + t1y * t2y + 1)
+            / np.sqrt((t1x**2 + t1y**2 + 1) * (t2x**2 + t2y**2 + 1)),
+            -1,
+            1,
+        )
+    )
+    assert np.allclose(opening_angle(*p1, *p2), old)
+
+
+def test_opening_angle_zero_vector_is_zero():
+    assert opening_angle(0.0, 0.0, 0.0, 1.0, 2.0, 3.0) == 0.0
 
 
 def test_opening_angle_rounding_does_not_give_nan():
