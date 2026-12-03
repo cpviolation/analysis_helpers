@@ -21,6 +21,18 @@ def _format_bin_size(value, precision=12):
     """
     return f"{value:.{precision}f}".rstrip('0').rstrip('.')
 
+def _get_fig_ax(ax=None):
+    """Return ``(fig, ax)``, creating a new figure only if ``ax`` is None."""
+    if ax is None:
+        return plt.subplots()
+    return ax.get_figure(), ax
+
+
+def _as_numpy(data):
+    """Convert awkward arrays to numpy; leave anything else untouched."""
+    return ak.to_numpy(data) if isinstance(data, ak.Array) else data
+
+
 def histogram_with_error(data, weights=None, **kwargs):
     """Compute histogram and error bars for a given data set.
 
@@ -99,19 +111,15 @@ def plot_hist(data, yerr=False, name=None, unit=None, ax=None, **kwargs):
         dataA = data[0]
         #yerr = np.sqrt(dataA) if yerr else None
         # needs to add sumw2
-    elif data is ak.highlevel.Array:
-        dataA = data.to_numpy()
     else:
-        dataA = data
+        dataA = _as_numpy(data)
     # create figure if not existing
-    fig = None
-    if ax is None:
-        fig, ax = plt.subplots()
+    fig, ax = _get_fig_ax(ax)
     # set default values
     if 'bins' not in kwargs or data_np_hist:
         kwargs['bins'] = len(data[1])-1 if data_np_hist else 100 
     if 'range' not in kwargs or data_np_hist:
-        kwargs['range'] = (data[1][0],data[1][-1]) if data_np_hist else (min(data), max(data))
+        kwargs['range'] = (data[1][0],data[1][-1]) if data_np_hist else (np.nanmin(dataA), np.nanmax(dataA))
     # draw histogram
     hist, hist_err = histogram_with_error(dataA, **kwargs) if not data_np_hist else (data, None)
     mplhep.histplot(
@@ -134,7 +142,7 @@ def plot_hist(data, yerr=False, name=None, unit=None, ax=None, **kwargs):
         ax.set_ylabel(f'Events / ({bin_size_label})')
     # set x axis limits
     ax.set_xlim(kwargs['range'][0],kwargs['range'][1])
-    return ax if fig is None else fig, ax
+    return fig, ax
 
 
 def plot_hists(data_arrays, yerrs=None, name=None, unit=None, ax=None, **kwargs):
@@ -150,19 +158,15 @@ def plot_hists(data_arrays, yerrs=None, name=None, unit=None, ax=None, **kwargs)
     Returns:
         fig, ax: Matplotlib figure and axis.
     """
-    dataA = [data.to_numpy() if data is ak.highlevel.Array else data for data in data_arrays]
+    dataA = [_as_numpy(data) for data in data_arrays]
     # Create figure and axes if not provided
-    fig = None
-    if ax is None:
-        fig, ax = plt.subplots()
-    else:
-        fig = ax.get_figure()
+    fig, ax = _get_fig_ax(ax)
     # Set default values for kwargs
     if 'bins' not in kwargs:
         kwargs['bins'] = 100
     if 'range' not in kwargs:
-        min_val = min([min(data) for data in data_arrays])
-        max_val = max([max(data) for data in data_arrays])
+        min_val = min([np.nanmin(data) for data in dataA])
+        max_val = max([np.nanmax(data) for data in dataA])
         kwargs['range'] = (min_val, max_val)
     if 'histtype' not in kwargs:
         kwargs['histtype'] = 'step'
@@ -176,11 +180,7 @@ def plot_hists(data_arrays, yerrs=None, name=None, unit=None, ax=None, **kwargs)
     kwargs.pop('weights')
     legends = kwargs.get('legend', None)
     den = kwargs.get('density', False)
-    # Compute histograms using np.histogram
     n_arrays = len(dataA)
-    hists = [np.histogram(dataA[i], bins=kwargs['bins'], range=kwargs['range'], 
-                          weights=None if weights is None else weights[i], 
-                          density=den) for i in range(n_arrays)]
 
     # Plot the histograms
     yerrs = [False] * n_arrays if yerrs is None else yerrs
@@ -208,7 +208,7 @@ def plot_hists(data_arrays, yerrs=None, name=None, unit=None, ax=None, **kwargs)
     if legends is not None:
         ax.legend()
 
-    return ax if fig is None else fig, ax
+    return fig, ax
 
 
 def plot_double_hist(data1, data2, yerr1=False, yerr2=False, name=None, unit=None, ax=None, **kwargs):
@@ -229,19 +229,17 @@ def plot_double_hist(data1, data2, yerr1=False, yerr2=False, name=None, unit=Non
         fig, ax: Matplotlib figure and axis.
     """
 
-    dataA = data1.to_numpy() if data1 is ak.highlevel.Array else data1
-    dataB = data2.to_numpy() if data2 is ak.highlevel.Array else data2
+    dataA = _as_numpy(data1)
+    dataB = _as_numpy(data2)
     # Create figure and axes if not provided
-    fig = None
-    if ax is None:
-        fig, ax = plt.subplots()
+    fig, ax = _get_fig_ax(ax)
 
     # Set default values for kwargs
     if 'bins' not in kwargs:
         kwargs['bins'] = 100
     if 'range' not in kwargs:
-        min_val = min(min(data1), min(data2))
-        max_val = max(max(data1), max(data2))
+        min_val = min(np.nanmin(dataA), np.nanmin(dataB))
+        max_val = max(np.nanmax(dataA), np.nanmax(dataB))
         kwargs['range'] = (min_val, max_val)
     if 'histtype' not in kwargs:
         kwargs['histtype'] = 'step'
@@ -257,10 +255,10 @@ def plot_double_hist(data1, data2, yerr1=False, yerr2=False, name=None, unit=Non
     hist2 = np.histogram(dataB, bins=kwargs['bins'], range=kwargs['range'], weights=wei2, density=den)
 
     # Plot the first histogram
-    mplhep.histplot(hist1, yerr=yerr1, histtype=kwargs['histtype'], color=kwargs['color'], label=leg1)
+    mplhep.histplot(hist1, yerr=yerr1, histtype=kwargs['histtype'], color=kwargs['color'], label=leg1, ax=ax)
 
     # Plot the second histogram
-    mplhep.histplot(hist2, yerr=yerr2, histtype=kwargs['histtype'], color='red', label=leg2, alpha=0.5)
+    mplhep.histplot(hist2, yerr=yerr2, histtype=kwargs['histtype'], color='red', label=leg2, alpha=0.5, ax=ax)
 
     # Add labels
     bin_size = (kwargs['range'][1] - kwargs['range'][0]) / kwargs['bins']
@@ -275,10 +273,11 @@ def plot_double_hist(data1, data2, yerr1=False, yerr2=False, name=None, unit=Non
     # Set x axis limits
     ax.set_xlim(kwargs['range'][0], kwargs['range'][1])
 
-    # Add legend
-    ax.legend()
+    # Add legend (only if there is something to label)
+    if leg1 is not None or leg2 is not None:
+        ax.legend()
 
-    return ax if fig is None else fig, ax
+    return fig, ax
 
 
 def plot_significance_and_purity(metrics, values, sel_name=None, axs=None, **kwargs):
@@ -399,7 +398,7 @@ def plot_hist2d(x, y, ax=None,
         return fig, ax
     except Exception as e:
         warnings.warn(f"tight_layout() failed due to: {e}", RuntimeWarning)
-        return ax
+        return fig, ax
     
 
 def plot_dalitz(m1, m2, xlab='', ylab='', masses=None, boundary=False, 
@@ -527,9 +526,14 @@ def plot_removed(data, selection, selection_label=None,
         kwargs.pop('weights')
     sel_wei = wei[~selection] if wei is not None else None
     fig, ax = plot_hist(data, yerr=yerr, name=name, unit=unit, label=label, 
-                        weights=wei, **kwargs)
+                        weights=wei, ax=ax, **kwargs)
     sel_label = selection_label if selection_label is not None else '(removed)'
-    ax.hist(data[~selection], label=label+' '+sel_label, weights=sel_wei, **kwargs)
+    # same binning as the full histogram
+    hist_kwargs = {k: v for k, v in kwargs.items() if k not in ('bins', 'range')}
+    xmin, xmax = ax.get_xlim()
+    ax.hist(data[~selection], label=label+' '+sel_label, weights=sel_wei,
+            bins=kwargs.get('bins', 100), range=kwargs.get('range', (xmin, xmax)),
+            **hist_kwargs)
     ax.legend()
     return fig, ax
 
@@ -550,9 +554,7 @@ def plot_signal_and_backgrond_distributions(data, variable, metric_variable,
     Returns:
         fig, ax: matplotlib figure and axis
     """
-    fig = None
-    if ax is None:
-        fig, ax = plt.subplots()
+    fig, ax = _get_fig_ax(ax)
     signal = (signal_range[0] < data[metric_variable]) & \
              (data[metric_variable] < signal_range[1])
     sig_size = signal_range[1]-signal_range[0]
@@ -606,7 +608,7 @@ def plot_efficiency(passed, total,
         xmin = np.min( [np.min(passed), np.min(total)] )
         xmax = np.max( [np.max(passed), np.max(total)] )
         rng = (xmin, xmax)
-    bin_edges = np.linspace(rng[0], rng[1], kwargs.get('bins', 10))
+    bin_edges = np.linspace(rng[0], rng[1], kwargs.get('bins', 10) + 1)
     eff, eff_cl = get_efficiency(passed, total, bin_edges,
                                  weights_passed=wpassed, weights_total=wtotal)
     yerr = [eff - eff_cl[0], eff_cl[1] - eff]
@@ -619,9 +621,7 @@ def plot_efficiency(passed, total,
     for k in ['range', 'bins']:
         if k in kwargs.keys():
             kwargs.pop(k)
-    fig = None
-    if ax is None:
-        fig, ax = plt.subplots()
+    fig, ax = _get_fig_ax(ax)
     ax.errorbar(x, eff, yerr=yerr, xerr=[xerr_lower, xerr_higher],
                 linestyle='', marker='.', **kwargs)
     ax.set_ylabel('Efficiency')
@@ -629,7 +629,7 @@ def plot_efficiency(passed, total,
     ax.set_xlabel(f'{name}'+(f' [{unit}]' if unit is not None else ''))
     ax.set_xlim(rng[0], rng[1])
     ax.plot( ax.get_xlim(), [1,1], 'r--')
-    return fig, ax if ax is None else ax
+    return fig, ax
 
 
 def plot_efficiency2d(passed, total, 
@@ -692,16 +692,11 @@ def plot_efficiency2d(passed, total,
     for k in ['range', 'bins']:
         if k in kwargs.keys():
             kwargs.pop(k)
-    fig = None
-    if ax is None:
-        fig, ax = plot_2darray(eff_matrix, xbins=xbin_edges, ybins=ybin_edges, 
-                               zrange=(0,1), colorbar_label='Efficiency')
-    else:
-        plot_2darray(eff_matrix, xbins=xbin_edges, ybins=ybin_edges, 
-                     zrange=(0,1), colorbar_label='Efficiency', ax=ax)
+    fig, ax = plot_2darray(eff_matrix, xbins=xbin_edges, ybins=ybin_edges,
+                           zrange=(0,1), colorbar_label='Efficiency', ax=ax)
     ax.set_xlabel(f'{xname}'+(f' [{xunit}]' if xunit is not None else ''))
     ax.set_ylabel(f'{yname}'+(f' [{yunit}]' if yunit is not None else ''))
-    return fig, ax if ax is None else ax
+    return fig, ax
 
 
 def plot_efficiency_with_distribution(passed, total,
@@ -725,16 +720,10 @@ def plot_efficiency_with_distribution(passed, total,
     wtotal  = kwargs['weights'][1] if kWeights else None
     if 'weights' in kwargs:
         kwargs.pop('weights')
-    if ax is None:
-        fig, ax = plot_hist(total, weights=wtotal,
-                            name=name, unit=unit,
-                            color='grey', alpha=0.5, histtype='fill',
-                            **kwargs)
-    else:
-        _ = plot_hist(total, weights=wtotal,
-                      name=name, unit=unit, ax=ax,
-                      color='grey', alpha=0.5, histtype='fill',
-                      **kwargs)
+    fig, ax = plot_hist(total, weights=wtotal,
+                        name=name, unit=unit, ax=ax,
+                        color='grey', alpha=0.5, histtype='fill',
+                        **kwargs)
     ax2 = ax.twinx()
     _ = plot_efficiency(passed, total,
                         weights=(wpassed, wtotal) if kWeights else None,
@@ -746,13 +735,12 @@ def plot_efficiency_with_distribution(passed, total,
     handles = handles1 + handles2
     labels = labels1 + labels2
     ax2.legend(handles, labels, loc='lower right')
-    ax2.legend()
     try:
         fig.tight_layout()
         return fig, (ax, ax2)
     except Exception as e:
         warnings.warn(f"tight_layout() failed due to: {e}", RuntimeWarning)
-        return (ax, ax2)
+        return fig, (ax, ax2)
 
 
 def plot_asymmetry2d(arr1, arr2, 
@@ -822,16 +810,11 @@ def plot_asymmetry2d(arr1, arr2,
     for k in ['range', 'bins']:
         if k in kwargs.keys():
             kwargs.pop(k)
-    fig = None
-    if ax is None:
-        fig, ax = plot_2darray(asym_matrix, xbins=xbin_edges, ybins=ybin_edges, 
-                               zrange=(-1,1), colorbar_label='Asymmetry')
-    else:
-        plot_2darray(asym_matrix, xbins=xbin_edges, ybins=ybin_edges, 
-                     zrange=(-1,1), colorbar_label='Asymmetry', ax=ax)
+    fig, ax = plot_2darray(asym_matrix, xbins=xbin_edges, ybins=ybin_edges,
+                           zrange=(-1,1), colorbar_label='Asymmetry', ax=ax)
     ax.set_xlabel(f'{xname}'+(f' [{xunit}]' if xunit is not None else ''))
     ax.set_ylabel(f'{yname}'+(f' [{yunit}]' if yunit is not None else ''))
-    return fig, ax if ax is None else ax
+    return fig, ax
 
 
 def create_subplots(num_plots, figsize=(10, 6)):
@@ -931,7 +914,7 @@ def plot_2darray(data, xbins=None, ybins=None, zrange=None,
         return fig, ax
     except Exception as e:
         warnings.warn(f"tight_layout() failed due to: {e}", RuntimeWarning)
-        return ax
+        return fig, ax
 
 
 def plot_graph(x, y, xerr=None, yerr=None, xlabel='', ylabel='', title='', ax=None, **kwargs):
@@ -967,7 +950,7 @@ def plot_graph(x, y, xerr=None, yerr=None, xlabel='', ylabel='', title='', ax=No
         return fig, ax
     except Exception as e:
         warnings.warn(f"tight_layout() failed due to: {e}", RuntimeWarning)
-        return ax
+        return fig, ax
 
 
 def configure_plot_layout(fig, method='tight_layout'):
