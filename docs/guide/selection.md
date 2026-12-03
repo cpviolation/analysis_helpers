@@ -103,7 +103,7 @@ them after each cut would be correct but slow.
 
     Pass `fit_result=` (the `RooFitResult`) to `getSignificance`, `getPurity` and
     `getIntegralsAndEvents` to include the signal-background correlation in the
-    uncertainties ([issue #30](https://github.com/cpviolation/analysis_helpers/issues/30)).
+    uncertainties ([issue #30](https://github.com/cpviolation/hepbox/issues/30)).
 
 ## The underlying formulas
 

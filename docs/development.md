@@ -3,8 +3,8 @@
 ## Setting up
 
 ```bash
-git clone https://github.com/cpviolation/analysis_helpers.git
-cd analysis_helpers
+git clone https://github.com/cpviolation/hepbox.git
+cd hepbox
 ./scripts/uv-root sync --extra test --extra docs   # or: pip install -e ".[test,docs]"
 ```
 
@@ -90,7 +90,7 @@ When you add a module:
 
 ## Releasing
 
-Releases are published to PyPI by the [release workflow](https://github.com/cpviolation/analysis_helpers/blob/main/.github/workflows/release.yml)
+Releases are published to PyPI by the [release workflow](https://github.com/cpviolation/hepbox/blob/main/.github/workflows/release.yml)
 when a `vX.Y.Z` tag is pushed. Preparing the release is a pull request; publishing is
 the tag.
 
@@ -149,7 +149,7 @@ and download the `dist` artifact.
 ### One-time PyPI setup
 
 1. On PyPI, add a pending *trusted publisher* for the project `hepbox`
-   (Account settings, Publishing): owner `cpviolation`, repository `analysis_helpers`,
+   (Account settings, Publishing): owner `cpviolation`, repository `hepbox`,
    workflow `release.yml`, environment `pypi`. No API token is needed.
 2. In the GitHub repository settings, create the environment `pypi`, and optionally
    add yourself as a required reviewer.

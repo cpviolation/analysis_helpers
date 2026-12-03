@@ -25,7 +25,7 @@ fm, fu = FitModels(), FitUtils()
     `import hepbox.fit` calls `mplhep.style.use("LHCb2")`, which
     changes matplotlib's global style for the whole session. Set your own style
     after the import if you need a different one
-    ([issue #33](https://github.com/cpviolation/analysis_helpers/issues/33)).
+    ([issue #33](https://github.com/cpviolation/hepbox/issues/33)).
 
 ## Workspaces and the `WS` helper
 
@@ -162,7 +162,7 @@ is not needed.
     `fit.res` (`SaveFitResults`). It is meant for reading, and `IsGoodFit` and
     `resultsToDictionary` cannot parse it. Use `writeToFile` + `AddFitInfo`
     for files you want to check automatically. Unifying the formats is an open
-    question ([issue #28](https://github.com/cpviolation/analysis_helpers/issues/28)).
+    question ([issue #28](https://github.com/cpviolation/hepbox/issues/28)).
 
 ## Many fits: `FitAnalyser`
 
@@ -220,7 +220,7 @@ can = fu.PlotResiduals2D(model, data, obsNames=["x", "y"], xbins=40, ybins=40,
 
 Before 0.2.1 the model was scaled to `data.numEntries()`, which shifted the
 residuals of weighted data
-([issue #31](https://github.com/cpviolation/analysis_helpers/issues/31)).
+([issue #31](https://github.com/cpviolation/hepbox/issues/31)).
 
 ## sWeights
 

@@ -91,7 +91,7 @@ treatment described in
 
 | Function | Does |
 |---|---|
-| `create_subplots(n, scale_fonts=True)` | a near-square grid of `n` axes. For more than 4 plots the fonts of **this figure** are shrunk (ticks, titles, axis labels); the global style is not changed, so pass `fontsize=` to titles and labels you set afterwards. Before 0.2.1 it permanently shrank `font.size` for the whole session ([#32](https://github.com/cpviolation/analysis_helpers/issues/32)) |
+| `create_subplots(n, scale_fonts=True)` | a near-square grid of `n` axes. For more than 4 plots the fonts of **this figure** are shrunk (ticks, titles, axis labels); the global style is not changed, so pass `fontsize=` to titles and labels you set afterwards. Before 0.2.1 it permanently shrank `font.size` for the whole session ([#32](https://github.com/cpviolation/hepbox/issues/32)) |
 | `create_fit_figure_grid(nrows, ncols)` | a grid where each cell is a (fit, pulls) pair of axes; returns `fig, axes_pairs` |
 | `hide_unused_axes(ax_grid, used_slots)` | hides the cells of a grid that you did not use |
 | `configure_plot_layout(fig, method)` | applies `tight_layout` or `constrained_layout` to avoid overlapping labels |
