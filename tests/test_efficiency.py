@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from analysis_helpers.efficiency import (
+from hepbox.efficiency import (
     binomial_error,
     get_efficiency,
     get_efficiency_array,

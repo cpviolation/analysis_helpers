@@ -1,3 +1,3 @@
 # efficiency
 
-::: analysis_helpers.efficiency
+::: hepbox.efficiency

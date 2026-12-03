@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from analysis_helpers.phasespace import (
+from hepbox.phasespace import (
     CombinedPhaseSpace,
     DalitzPhaseSpace,
     DecayTimePhaseSpace,
@@ -100,7 +100,7 @@ def test_decay_time_rejects_invalid_window():
 
 def test_final_state_momenta_conserves_energy_and_momentum():
     import numpy as np
-    from analysis_helpers.phasespace import DalitzPhaseSpace
+    from hepbox.phasespace import DalitzPhaseSpace
     mk, mpi, md = 0.493677, 0.13957, 1.86484
     phsp = DalitzPhaseSpace(mk, mpi, mpi, md)
     pts = phsp.uniform_sample(200, rng=np.random.default_rng(0))

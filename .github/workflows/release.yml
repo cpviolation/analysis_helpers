@@ -1,0 +1,111 @@
+name: Release
+
+# Pushing a tag vX.Y.Z builds the distributions, publishes them to PyPI and
+# creates the GitHub Release. A manual run only builds (a dry run): download the
+# "dist" artifact to inspect it.
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Check the tag matches the version files and the changelog
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python scripts/bump_version.py --check-tag "$GITHUB_REF_NAME"
+
+      - name: Run the test suite
+        run: |
+          uv pip install --system ".[test]"
+          pytest tests
+
+      # ROOT is not available from PyPI, so the published wheel never contains the
+      # compiled ROOT/RooFit classes: it is a pure-Python wheel (py3-none-any),
+      # which is also what PyPI accepts (no platform-specific linux tag).
+      # Users who need the C++ classes build from source in a ROOT environment.
+      - name: Build sdist and pure-Python wheel
+        run: |
+          uv build --sdist --out-dir dist
+          uv build --wheel --out-dir dist \
+            -C wheel.platlib=false \
+            -C cmake.define.HEPBOX_BUILD_ROOT_CLASSES=OFF \
+            -C cmake.define.HEPBOX_BUILD_PYTHON_BINDINGS=OFF
+
+      - name: Check metadata
+        run: uvx twine check --strict dist/*
+
+      - name: Smoke-test the wheel in a clean environment
+        run: |
+          uv venv --python 3.12 /tmp/smoke
+          uv pip install --python /tmp/smoke/bin/python dist/*.whl
+          cd /tmp && /tmp/smoke/bin/python -c "import hepbox; print('imported', hepbox.__file__)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    # Configure the "pypi" environment in the repo settings (optionally with a
+    # required reviewer, to get a manual approval before anything is published).
+    environment:
+      name: pypi
+      url: https://pypi.org/project/hepbox/
+    permissions:
+      id-token: write  # PyPI trusted publishing (OIDC): no API token is stored
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: Create GitHub Release
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Extract the changelog section
+        run: python scripts/bump_version.py --notes "$GITHUB_REF_NAME" > release_notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file release_notes.md \
+            --verify-tag

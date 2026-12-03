@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from analysis_helpers.asymmetry import get_asymmetry_array
-from analysis_helpers.efficiency import get_efficiency_array, wilson_interval
+from hepbox.asymmetry import get_asymmetry_array
+from hepbox.efficiency import get_efficiency_array, wilson_interval
 
 SEEDS = range(5)
 

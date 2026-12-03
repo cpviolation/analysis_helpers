@@ -1,3 +1,3 @@
 # kinematics
 
-::: analysis_helpers.kinematics
+::: hepbox.kinematics

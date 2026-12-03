@@ -1,6 +1,6 @@
 import numpy as np
 
-from analysis_helpers import dalitz, efficiency, selection_metrics, utils
+from hepbox import dalitz, efficiency, selection_metrics, utils
 
 
 def test_sw_metrics_do_not_crash():
@@ -35,7 +35,7 @@ def test_to_numpy_awkward_and_list():
 
 
 def test_sideband_scale_factor_uses_total_sideband_width():
-    from analysis_helpers.selection_metrics import (
+    from hepbox.selection_metrics import (
         calculate_significance_and_purity,
         significance,
     )
@@ -53,7 +53,7 @@ def test_sideband_scale_factor_uses_total_sideband_width():
 
 
 def test_uncertainties_match_numerical_propagation():
-    from analysis_helpers.selection_metrics import (
+    from hepbox.selection_metrics import (
         purity,
         significance,
         significance_purity,

@@ -1,3 +1,3 @@
 # binning
 
-::: analysis_helpers.binning
+::: hepbox.binning

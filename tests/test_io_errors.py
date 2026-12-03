@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 import uproot
 
-from analysis_helpers import io
+from hepbox import io
 
 
 @pytest.fixture

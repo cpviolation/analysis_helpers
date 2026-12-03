@@ -1,21 +1,21 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(analysis_helpers VERSION 0.2.1 LANGUAGES CXX)
+project(hepbox VERSION 0.2.1 LANGUAGES CXX)
 
 # Base C++ toolchain defaults for future native modules/classes.
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(ANALYSIS_HELPERS_BUILD_CPP "Build C++ targets" ON)
-option(ANALYSIS_HELPERS_BUILD_PYTHON_BINDINGS "Build Python bindings" ON)
-option(ANALYSIS_HELPERS_BUILD_ROOT_CLASSES "Build ROOT-based C++ classes" ON)
+option(HEPBOX_BUILD_CPP "Build C++ targets" ON)
+option(HEPBOX_BUILD_PYTHON_BINDINGS "Build Python bindings" ON)
+option(HEPBOX_BUILD_ROOT_CLASSES "Build ROOT-based C++ classes" ON)
 
-set(ANALYSIS_HELPERS_HAS_ROOT OFF)
+set(HEPBOX_HAS_ROOT OFF)
 
 # Where the compiled pieces end up inside the Python package, and how they find
 # each other and ROOT once installed (wheel or `pip install .`).
-set(AH_PY_INSTALL_DIR analysis_helpers/_cpp)
+set(AH_PY_INSTALL_DIR hepbox/_cpp)
 if(APPLE)
   set(AH_ORIGIN_RPATH "@loader_path")
 else()
@@ -29,15 +29,15 @@ set(AH_CPP_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cpp/include")
 set(AH_CPP_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cpp/src")
 set(AH_CPP_BINDINGS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cpp/bindings")
 
-if(ANALYSIS_HELPERS_BUILD_CPP)
+if(HEPBOX_BUILD_CPP)
   message(STATUS "C++ scaffolding enabled: add library targets under cpp/src")
 endif()
 
-if(ANALYSIS_HELPERS_BUILD_ROOT_CLASSES)
+if(HEPBOX_BUILD_ROOT_CLASSES)
   find_package(ROOT QUIET COMPONENTS Core MathCore RooFitCore RooFit)
 
   if(ROOT_FOUND)
-    set(ANALYSIS_HELPERS_HAS_ROOT ON)
+    set(HEPBOX_HAS_ROOT ON)
     include(${ROOT_USE_FILE})
 
     set(AH_ROOT_DICT_HEADERS
@@ -50,35 +50,35 @@ if(ANALYSIS_HELPERS_BUILD_ROOT_CLASSES)
     # MODULE makes the dictionary files lib<module>_rdict.pcm / lib<module>.rootmap
     # match the library name, which is what ROOT looks for next to the library.
     ROOT_GENERATE_DICTIONARY(
-      G__analysis_helpers_root
+      G__hepbox_root
       ${AH_ROOT_DICT_HEADERS}
       LINKDEF ${AH_ROOT_LINKDEF}
-      MODULE analysis_helpers_root_classes
+      MODULE hepbox_root_classes
     )
 
-    add_library(analysis_helpers_root_classes SHARED
+    add_library(hepbox_root_classes SHARED
       ${AH_CPP_SRC_DIR}/RooThreshold.cpp
       ${AH_CPP_SRC_DIR}/RooThresholdDAcp.cpp
-      ${CMAKE_CURRENT_BINARY_DIR}/G__analysis_helpers_root.cxx
+      ${CMAKE_CURRENT_BINARY_DIR}/G__hepbox_root.cxx
     )
 
-    target_include_directories(analysis_helpers_root_classes
+    target_include_directories(hepbox_root_classes
       PUBLIC
         ${AH_CPP_INCLUDE_DIR}
     )
 
-    set_target_properties(analysis_helpers_root_classes PROPERTIES
+    set_target_properties(hepbox_root_classes PROPERTIES
       INSTALL_RPATH "${AH_ORIGIN_RPATH}"
     )
     # library + ROOT dictionary files (ROOT needs them next to the library)
-    install(TARGETS analysis_helpers_root_classes
+    install(TARGETS hepbox_root_classes
             LIBRARY DESTINATION ${AH_PY_INSTALL_DIR})
     install(FILES
-      ${CMAKE_CURRENT_BINARY_DIR}/libanalysis_helpers_root_classes_rdict.pcm
-      ${CMAKE_CURRENT_BINARY_DIR}/libanalysis_helpers_root_classes.rootmap
+      ${CMAKE_CURRENT_BINARY_DIR}/libhepbox_root_classes_rdict.pcm
+      ${CMAKE_CURRENT_BINARY_DIR}/libhepbox_root_classes.rootmap
       DESTINATION ${AH_PY_INSTALL_DIR})
 
-    target_link_libraries(analysis_helpers_root_classes
+    target_link_libraries(hepbox_root_classes
       PUBLIC
         ROOT::Core
         ROOT::MathCore
@@ -99,7 +99,7 @@ if(ANALYSIS_HELPERS_BUILD_ROOT_CLASSES)
 
     target_link_libraries(test_roo_threshold
       PRIVATE
-        analysis_helpers_root_classes
+        hepbox_root_classes
         ROOT::Core
         ROOT::MathCore
         ROOT::RooFitCore
@@ -112,8 +112,8 @@ if(ANALYSIS_HELPERS_BUILD_ROOT_CLASSES)
   endif()
 endif()
 
-if(ANALYSIS_HELPERS_BUILD_PYTHON_BINDINGS)
-  if(NOT ANALYSIS_HELPERS_HAS_ROOT)
+if(HEPBOX_BUILD_PYTHON_BINDINGS)
+  if(NOT HEPBOX_HAS_ROOT)
     message(WARNING "Python bindings requested, but ROOT classes are unavailable; skipping _core module")
   else()
     find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
@@ -130,10 +130,10 @@ if(ANALYSIS_HELPERS_BUILD_PYTHON_BINDINGS)
 
     target_link_libraries(_core
       PRIVATE
-        analysis_helpers_root_classes
+        hepbox_root_classes
     )
 
-    # _core finds libanalysis_helpers_root_classes in its own directory
+    # _core finds libhepbox_root_classes in its own directory
     set_target_properties(_core PROPERTIES INSTALL_RPATH "${AH_ORIGIN_RPATH}")
     install(TARGETS _core LIBRARY DESTINATION ${AH_PY_INSTALL_DIR})
 

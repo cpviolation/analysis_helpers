@@ -5,17 +5,17 @@
     `save_np_histograms_uproot` and `load_np_histograms_uproot`, which use
     uproot.
 
-`analysis_helpers.root_helpers` collects small helpers for code that still
+`hepbox.root_helpers` collects small helpers for code that still
 works with ROOT objects directly.
 
 ## Checking for ROOT
 
 ```python
-from analysis_helpers.root_helpers import is_root_available, require_root
+from hepbox.root_helpers import is_root_available, require_root
 ```
 
-These are the same functions as `analysis_helpers.is_root_available` and
-`analysis_helpers.require_root`. A ROOT installation that is present but
+These are the same functions as `hepbox.is_root_available` and
+`hepbox.require_root`. A ROOT installation that is present but
 broken (for example, built for a different Python version) counts as **not
 available**. It does not crash the import.
 
@@ -25,7 +25,7 @@ Create a tree from a `{name: type}` dictionary and fill it through the
 returned buffers:
 
 ```python
-from analysis_helpers.root_helpers import DefineTree, SaveTree, TTree2Array
+from hepbox.root_helpers import DefineTree, SaveTree, TTree2Array
 
 t = DefineTree({"mass": "F", "ntracks": "I"}, name="ntp")
 for m, n in zip(masses, ntracks):
@@ -57,7 +57,7 @@ df["w_sig"] = w["w_nsig"]
 ## Canvases and PDFs
 
 ```python
-from analysis_helpers.root_helpers import Canvas, SaveCansAsPdf
+from hepbox.root_helpers import Canvas, SaveCansAsPdf
 
 c = Canvas("cMass", 800, 600)          # {"canvas": TCanvas, "extra": []}
 frame.Draw()
@@ -94,7 +94,7 @@ to reproduce a ROOT plot's styling in matplotlib.
 ## Histograms without ROOT
 
 ```python
-from analysis_helpers.root_helpers import save_np_histograms_uproot, load_np_histograms_uproot
+from hepbox.root_helpers import save_np_histograms_uproot, load_np_histograms_uproot
 
 save_np_histograms_uproot({"h_mass": np.histogram(m, bins=100)}, "hists.root")
 hists = load_np_histograms_uproot("hists.root")   # {"h_mass": (counts, edges)}

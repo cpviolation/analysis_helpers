@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from analysis_helpers.dalitz import (
+from hepbox.dalitz import (
     DalitzKinematics,
     cos_helicity_angle_dalitz,
     two_body_momentum,

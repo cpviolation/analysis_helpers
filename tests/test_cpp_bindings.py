@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from analysis_helpers import evaluate_threshold, evaluate_threshold_dacp
+from hepbox import evaluate_threshold, evaluate_threshold_dacp
 
 
 def test_cpp_binding_exports_are_consistent():

@@ -1,6 +1,6 @@
 # Optimising a selection
 
-`analysis_helpers.selection_metrics` measures how good a selection is,
+`hepbox.selection_metrics` measures how good a selection is,
 without a fit. It estimates the signal and background yields in a signal
 window, either **from sidebands** or **from sWeights**, and reports three
 figures of merit, each with its uncertainty:
@@ -21,7 +21,7 @@ widths. Then $S = N_{s+b} - f\,N_b$.
 ```python
 import numpy as np
 import pandas as pd
-from analysis_helpers.selection_metrics import calculate_significance_and_purity
+from hepbox.selection_metrics import calculate_significance_and_purity
 
 rng = np.random.default_rng(1)
 df = pd.DataFrame({
@@ -45,14 +45,14 @@ m["significance_purity"]   # (21.6, 0.81)
 
 ## Scanning a cut
 
-[`significance_and_purity_values`][analysis_helpers.selection_metrics.significance_and_purity_values]
+[`significance_and_purity_values`][hepbox.selection_metrics.significance_and_purity_values]
 repeats the calculation for each value of a cut and returns one dictionary per
 cut. Plot the scan with
-[`plot_significance_and_purity`][analysis_helpers.plotting_hep.plot_significance_and_purity]:
+[`plot_significance_and_purity`][hepbox.plotting_hep.plot_significance_and_purity]:
 
 ```python
-from analysis_helpers.selection_metrics import significance_and_purity_values
-from analysis_helpers.plotting import plot_significance_and_purity
+from hepbox.selection_metrics import significance_and_purity_values
+from hepbox.plotting import plot_significance_and_purity
 
 cuts = np.linspace(0, 0.9, 10)
 scan = significance_and_purity_values(
@@ -66,8 +66,8 @@ best = cuts[np.argmax([s["significance"][0] for s in scan])]
 ```
 
 To see what a cut removes, use
-[`plot_removed`][analysis_helpers.plotting_hep.plot_removed] and
-[`plot_signal_and_backgrond_distributions`][analysis_helpers.plotting_hep.plot_signal_and_backgrond_distributions].
+[`plot_removed`][hepbox.plotting_hep.plot_removed] and
+[`plot_signal_and_backgrond_distributions`][hepbox.plotting_hep.plot_signal_and_backgrond_distributions].
 
 ## From sWeights
 
@@ -77,7 +77,7 @@ $S = \sum w_s$ and $B = \sum w_b$. No sideband or flatness assumption is
 needed.
 
 ```python
-from analysis_helpers.selection_metrics import (
+from hepbox.selection_metrics import (
     calculate_significance_and_puritySW, significance_and_purity_valuesSW,
 )
 
@@ -107,9 +107,9 @@ them after each cut would be correct but slow.
 
 ## The underlying formulas
 
-[`significance`][analysis_helpers.selection_metrics.significance],
-[`purity`][analysis_helpers.selection_metrics.purity] and
-[`significance_purity`][analysis_helpers.selection_metrics.significance_purity]
+[`significance`][hepbox.selection_metrics.significance],
+[`purity`][hepbox.selection_metrics.purity] and
+[`significance_purity`][hepbox.selection_metrics.significance_purity]
 take $N_{s+b}$ (events in the signal window), $N_b$ (background events), the
 scale factor `sf`, and optionally the uncertainties of both counts (Poisson by
 default). Use them when your yields come from somewhere else, such as a fit.

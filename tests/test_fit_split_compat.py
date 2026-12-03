@@ -1,5 +1,5 @@
 """The fit module was split in submodules: old import paths must keep working."""
-from analysis_helpers import fit, fit_analysis, fit_models
+from hepbox import fit, fit_analysis, fit_models
 
 
 def test_names_are_reexported_from_fit():

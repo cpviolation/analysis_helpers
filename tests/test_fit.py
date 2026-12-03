@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
 
-import analysis_helpers.fit as fit
+import hepbox.fit as fit
 
 
 def test_fit_module_exposes_root_availability_flag():

@@ -3,12 +3,12 @@ import warnings
 import numpy as np
 import pytest
 
-from analysis_helpers.asymmetry import get_asymmetry_array
-from analysis_helpers.efficiency import get_efficiency_array, logq, variance_correction
-from analysis_helpers.kinematics import dira, doca, opening_angle
-from analysis_helpers.phasespace import DalitzPhaseSpace
-from analysis_helpers.statistics import unc_ratio
-from analysis_helpers.utils import get_mask
+from hepbox.asymmetry import get_asymmetry_array
+from hepbox.efficiency import get_efficiency_array, logq, variance_correction
+from hepbox.kinematics import dira, doca, opening_angle
+from hepbox.phasespace import DalitzPhaseSpace
+from hepbox.statistics import unc_ratio
+from hepbox.utils import get_mask
 
 
 @pytest.fixture(autouse=True)

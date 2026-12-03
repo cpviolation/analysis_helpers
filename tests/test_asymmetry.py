@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from analysis_helpers.asymmetry import get_asymmetry_array
+from hepbox.asymmetry import get_asymmetry_array
 
 
 def test_get_asymmetry_array_matches_expected_values():

@@ -1,8 +1,8 @@
 """Plotting helpers.
 
-The implementation lives in :mod:`analysis_helpers.plotting_basic` (general
-purpose) and :mod:`analysis_helpers.plotting_hep` (HEP-specific); everything is
-re-exported here so ``analysis_helpers.plotting.<name>`` keeps working.
+The implementation lives in :mod:`hepbox.plotting_basic` (general
+purpose) and :mod:`hepbox.plotting_hep` (HEP-specific); everything is
+re-exported here so ``hepbox.plotting.<name>`` keeps working.
 """
 from .plotting_basic import (  # noqa: F401
     _format_bin_size, _get_fig_ax, _as_numpy,

@@ -1,6 +1,6 @@
 """General-purpose plotting helpers (histograms, 2D arrays, graphs, layout).
 
-Re-exported from :mod:`analysis_helpers.plotting`.
+Re-exported from :mod:`hepbox.plotting`.
 """
 import awkward as ak
 import matplotlib.pyplot as plt

@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from analysis_helpers import io
+from hepbox import io
 
 
 class _FakeTree:

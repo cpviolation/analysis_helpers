@@ -5,10 +5,10 @@ masses, conventionally $m^2_{AB}$ and $m^2_{BC}$ (the third follows from
 $m^2_{AB} + m^2_{BC} + m^2_{AC} = m_D^2 + m_A^2 + m_B^2 + m_C^2$). Two modules
 cover this:
 
-- `analysis_helpers.phasespace`: phase-space **objects** that know their
+- `hepbox.phasespace`: phase-space **objects** that know their
   boundary, generate uniform samples, and convert between variables. Use them
   for toys, normalisation integrals and efficiency maps.
-- `analysis_helpers.dalitz`: standalone **functions** (two-body momentum,
+- `hepbox.dalitz`: standalone **functions** (two-body momentum,
   helicity angle) and the `DalitzKinematics` class for kinematic limits and the
   boundary contour.
 
@@ -16,7 +16,7 @@ cover this:
 
 ```python
 import numpy as np
-from analysis_helpers.phasespace import DalitzPhaseSpace
+from hepbox.phasespace import DalitzPhaseSpace
 
 mK, mpi, mD = 0.493677, 0.13957, 1.86484           # GeV
 phsp = DalitzPhaseSpace(ma=mK, mb=mpi, mc=mpi, md=mD)  # D0 -> K- pi+ pi0, say
@@ -85,7 +85,7 @@ binning and for efficiency maps near the boundary.
 ## Decay time and combined spaces
 
 ```python
-from analysis_helpers.phasespace import DecayTimePhaseSpace, CombinedPhaseSpace
+from hepbox.phasespace import DecayTimePhaseSpace, CombinedPhaseSpace
 
 tphsp = DecayTimePhaseSpace(tau=0.41, tmin=0.2, tmax=5.0)  # exponential in t, truncated
 full = CombinedPhaseSpace(phsp, tphsp)                     # columns: m2ab, m2bc, t
@@ -103,7 +103,7 @@ generated point is inside, so you get exactly `size` points.
 ## Kinematic limits without sampling
 
 ```python
-from analysis_helpers.dalitz import DalitzKinematics, two_body_momentum
+from hepbox.dalitz import DalitzKinematics, two_body_momentum
 
 dk = DalitzKinematics(mD, [mK, mpi, mpi])   # daughters are indexed 0, 1, 2
 dk.m_sq_min([0, 1]), dk.m_sq_max([0, 1])    # (0.401, 2.977): range of m2(K pi)
