@@ -569,13 +569,13 @@ class DalitzPhaseSpace:
         cos_theta_c = (p_a * p_a + p_c * p_c - p_b * p_b) / (2.0 * p_a * p_c)
 
         p4a = lorentz_vector(
-            vector(np.zeros(p_a), np.zeros(p_a), p_a),
+            vector(np.zeros_like(p_a), np.zeros_like(p_a), p_a),
             np.sqrt(p_a ** 2 + self.ma2),
         )
         p4b = lorentz_vector(
             vector(
                 p_b * np.sqrt(1.0 - cos_theta_b ** 2),
-                np.zeros(p_b),
+                np.zeros_like(p_b),
                 -p_b * cos_theta_b,
             ),
             np.sqrt(p_b ** 2 + self.mb2),
@@ -583,7 +583,7 @@ class DalitzPhaseSpace:
         p4c = lorentz_vector(
             vector(
                 -p_c * np.sqrt(1.0 - cos_theta_c ** 2),
-                np.zeros(p_c),
+                np.zeros_like(p_c),
                 -p_c * cos_theta_c,
             ),
             np.sqrt(p_c ** 2 + self.mc2),

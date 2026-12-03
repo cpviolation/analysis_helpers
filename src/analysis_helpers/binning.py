@@ -107,11 +107,12 @@ def adaptive_bin_edges_3d(a, bins=None, bins_range=None, weights=None,
         ValueError: If the target_events_per_3d_bin is not positive.
 
     Returns:
-        dict: Dictionary with nested structure:
-            - bin_edges[0]: X edges (1D array)
-            - bin_edges[1][i]: Y edges for X bin i (dict of 1D arrays)
-            - bin_edges[2][i][j]: Z edges for X bin i, Y bin j (nested dict of 1D arrays)
-            - info: metadata about binning
+        dict: Dictionary with two keys:
+            - ``bin_edges``: the edges (pass this to :func:`get_bin_id_3d`), with
+              ``bin_edges[0]`` the X edges, ``bin_edges[1][i]`` the Y edges for X bin i
+              and ``bin_edges[2][i][j]`` the Z edges for X bin i, Y bin j
+              (with ``independent=True``, ``bin_edges[1]`` and ``bin_edges[2]`` are plain edge arrays)
+            - ``info``: metadata about the binning (strategy, number of bins, ...)
     """
     np_x = to_numpy(a)[:,0]
     np_y = to_numpy(a)[:,1]
@@ -160,8 +161,9 @@ def adaptive_bin_edges_3d(a, bins=None, bins_range=None, weights=None,
             if product_std == 0:
                 print("Warning: one standard deviation is zero. Falling back to strategy='equal'.")
                 return adaptive_bin_edges_3d(
-                    a, bins_range, weights, 
-                    target_events_per_3d_bin, strategy,
+                    a, bins_range=bins_range, weights=weights,
+                    target_events_per_3d_bin=target_events_per_3d_bin,
+                    strategy='equal', independent=independent,
                     verbose=verbose
                 )
                 
