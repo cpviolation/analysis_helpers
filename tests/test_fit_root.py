@@ -178,3 +178,93 @@ def test_sweights_restores_message_service_on_failure(fu, monkeypatch):
     with pytest.raises(RuntimeError, match="fit failed"):
         fu.Sweights(ws, "x", m["data"], "model", pdfs=[], nevs=["ns", "nb"])
     assert not r.RooMsgService.instance().silentMode()
+
+
+# --- significance / purity (#30) ---------------------------------------------------
+
+def fitted(fu):
+    m = build(n=4000)
+    res = fu.fitToData(m["model"], m["data"], kSilent=True)
+    assert res.status() == 0
+    m["res"] = res
+    return m
+
+
+def window_args(m, lo=4.0, hi=6.0):
+    return (m["model"], lo, hi, "x", "gs", "ex", "ns", "nb")
+
+
+def test_significance_default_is_signal_over_its_fit_error_for_any_window(fu):
+    m = fitted(fu)
+    expected = m["ns"].getVal() / m["ns"].getError()
+    for lo, hi in [(4.0, 6.0), (4.8, 5.2), (0.0, 10.0)]:
+        s = fu.getSignificance(*window_args(m, lo, hi))
+        assert s.getVal() == pytest.approx(expected)
+        assert s.getError() == 0.0
+
+
+def test_significance_legacy_matches_previous_definition(fu):
+    m = fitted(fu)
+    ev = fu.getIntegralsAndEvents(*window_args(m))
+    s = fu.getSignificance(*window_args(m), definition="legacy")
+    assert s.getVal() == pytest.approx(ev["Signal"]["value"] / ev["Total"]["error"])
+    assert s.getError() == pytest.approx(ev["Signal"]["error"] / ev["Total"]["error"])
+    # uncorrelated total error, exactly as before
+    f = ev["Total"]["integral"] / m["model"].createIntegral(
+        fit.r.RooArgSet(m["x"]), fit.r.RooArgSet(m["x"]), "Full").getVal()
+    assert ev["Total"]["error"] == pytest.approx(f * np.hypot(m["ns"].getError(), m["nb"].getError()))
+    assert ev["Total"]["correlation"] == 0.0
+
+
+def test_significance_poisson_is_s_over_sqrt_s_plus_b(fu):
+    m = fitted(fu)
+    ev = fu.getIntegralsAndEvents(*window_args(m))
+    S, B = ev["Signal"]["value"], ev["Background"]["value"]
+    s = fu.getSignificance(*window_args(m), definition="poisson")
+    assert s.getVal() == pytest.approx(S / np.sqrt(S + B))
+    assert s.getError() > 0
+
+
+def test_total_error_includes_signal_background_correlation(fu):
+    m = fitted(fu)
+    rho = m["res"].correlation("ns", "nb")
+    assert abs(rho) > 0.01  # extended fit: the two yields are correlated
+    plain = fu.getIntegralsAndEvents(*window_args(m))
+    corr = fu.getIntegralsAndEvents(*window_args(m), fit_result=m["res"])
+    assert corr["Total"]["correlation"] == pytest.approx(rho)
+    f = plain["Total"]["error"] / np.hypot(m["ns"].getError(), m["nb"].getError())
+    expected = f * np.sqrt(m["ns"].getError()**2 + m["nb"].getError()**2
+                           + 2 * rho * m["ns"].getError() * m["nb"].getError())
+    assert corr["Total"]["error"] == pytest.approx(expected)
+    assert (corr["Total"]["error"] < plain["Total"]["error"]) == (rho < 0)
+
+
+def test_purity_error_with_and_without_correlation(fu):
+    m = fitted(fu)
+    ev = fu.getIntegralsAndEvents(*window_args(m))
+    S, B = ev["Signal"]["value"], ev["Background"]["value"]
+    sS, sB = ev["Signal"]["error"], ev["Background"]["error"]
+    p0 = fu.getPurity(*window_args(m))
+    assert p0.getVal() == pytest.approx(S / (S + B))
+    assert p0.getError() == pytest.approx(np.sqrt(sS**2 * B**2 + S**2 * sB**2) / (S + B)**2)
+    rho = m["res"].correlation("ns", "nb")
+    p1 = fu.getPurity(*window_args(m), fit_result=m["res"])
+    expected = np.sqrt(sS**2 * B**2 + S**2 * sB**2 - 2 * rho * S * B * sS * sB) / (S + B)**2
+    assert p1.getError() == pytest.approx(expected)
+    assert (p1.getError() < p0.getError()) == (rho > 0)
+
+
+def test_fixed_yield_has_no_correlation(fu):
+    m = build(n=4000)
+    m["nb"].setConstant(True)  # not floating in the fit result
+    res = fu.fitToData(m["model"], m["data"], kSilent=True)
+    assert fu._yield_correlation(res, "ns", "nb") == 0.0
+    assert fu._yield_correlation(None, "ns", "nb") == 0.0
+    ev = fu.getIntegralsAndEvents(*window_args(m), fit_result=res)
+    assert ev["Total"]["correlation"] == 0.0
+
+
+def test_significance_rejects_unknown_definition(fu):
+    m = fitted(fu)
+    with pytest.raises(ValueError):
+        fu.getSignificance(*window_args(m), definition="nonsense")

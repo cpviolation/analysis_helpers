@@ -437,7 +437,27 @@ class FitUtils:
         return dict(legend=leg, extra=[t,boxes])
 
     # Get Integrals and number of events
-    def getIntegralsAndEvents(self, model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName):
+    @staticmethod
+    def _yield_correlation(fit_result, *yield_names):
+        """Correlation between two fitted yields, from a RooFitResult (0 if unavailable).
+
+        Args:
+            fit_result (RooFitResult or None): the result of the fit.
+            *yield_names (str): the names of the two yield variables.
+
+        Returns:
+            float: the correlation coefficient, or 0 if there is no fit result or one of the
+            yields was not floating in the fit (a fixed yield has no correlation).
+        """
+        if fit_result is None:
+            return 0.
+        floating = fit_result.floatParsFinal()
+        if any(not floating.find(n) for n in yield_names):
+            return 0.
+        return float(fit_result.correlation(*yield_names))
+
+    def getIntegralsAndEvents(self, model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName,
+                              fit_result=None):
         """Get integrals and number of events for signal and background
 
         Args:
@@ -449,9 +469,15 @@ class FitUtils:
             bkgName (str): name of the background component
             sigEvName (str): name of the signal event variable
             bkgEvName (str): name of the background event variable
+            fit_result (RooFitResult, optional): the result of the fit. If given, the error of the
+                total yield includes the correlation between the signal and background yields,
+                $$\\sigma_T^2 = \\sigma_S^2 + \\sigma_B^2 + 2\\rho\\sigma_S\\sigma_B$$.
+                Without it the two yields are assumed uncorrelated. Defaults to None.
 
         Returns:
-            dict: a dictionary with the integrals and number of events for signal, background and total
+            dict: a dictionary with the integrals and number of events for signal, background and total.
+            Each entry has ``value``, ``error`` and ``integral``; the ``Total`` entry also has ``correlation``
+            (the signal-background correlation used, 0 without ``fit_result``).
         """
         # get signal and background distributions:
         sig = model.getComponents().find(sigName)
@@ -477,11 +503,13 @@ class FitUtils:
         Bkg = bkgInt.getVal()/bkgFullInt.getVal() * nb.getVal()
         BkgErr = bkgInt.getVal()/bkgFullInt.getVal() * nb.getError()
         Tot = totInt.getVal()/totFullInt.getVal() * (ns.getVal() + nb.getVal())
-        TotErr = totInt.getVal()/totFullInt.getVal() * (math.sqrt( ns.getError() * ns.getError() + nb.getError() * nb.getError() ) )
+        rho = self._yield_correlation(fit_result, sigEvName, bkgEvName)
+        TotErr = totInt.getVal()/totFullInt.getVal() * math.sqrt(
+            max(ns.getError()**2 + nb.getError()**2 + 2. * rho * ns.getError() * nb.getError(), 0.) )
         # store in a dictionary
         values = {'Signal': {'value':Sig, 'error':SigErr,'integral': sigInt.getVal()},
                   'Background': {'value':Bkg, 'error':BkgErr,'integral': bkgInt.getVal()},
-                  'Total': {'value':Tot, 'error':TotErr,'integral': totInt.getVal()} }
+                  'Total': {'value':Tot, 'error':TotErr,'integral': totInt.getVal(), 'correlation': rho} }
         return values
 
     # Integrate a pdf within two values
@@ -515,6 +543,10 @@ class FitUtils:
             varName (str): name of the observable.
             pdfNames (list, optional): list of ``{'name': pdf name, 'nevName': yield variable name}``
                 dictionaries, one per component.
+
+        Note:
+            The error of the ``'total'`` yield is Poisson, ``sqrt(sumEntries)`` of the data, whereas
+            :meth:`getIntegralsAndEvents` uses the fit errors of the yields.
 
         Returns:
             dict: ``{'Integrals': ..., 'Nevs': ...}``, each keyed by component name and ``'total'``,
@@ -558,8 +590,21 @@ class FitUtils:
 
 
     # Significance
-    def getSignificance(self, model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName):
-        """Get the significance of the signal, defined as $$\\frac{S}{\\sigma_B}$$ where $$\\sigma_B$$ is the error in the total number of events
+    def getSignificance(self, model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName,
+                        definition='signal_error', fit_result=None):
+        """Get the significance of the signal in a window.
+
+        Three definitions are available (``S`` and ``B`` are the fitted signal and background yields
+        scaled to ``[xmin, xmax]``):
+
+        - ``'signal_error'`` (default): $$\\frac{S}{\\sigma_S}$$ where $$\\sigma_S$$ is the fit uncertainty
+          of the signal yield, scaled in the same way. The fit uncertainty already contains the
+          correlation with the background yield, and the scaling cancels, so this is
+          ``ns / error(ns)`` for **any** window. Its uncertainty is not defined and is set to 0.
+        - ``'poisson'``: $$\\frac{S}{\\sqrt{S+B}}$$ in the window. Its uncertainty is propagated from the
+          yield errors (with their correlation if ``fit_result`` is given).
+        - ``'legacy'``: $$\\frac{S}{\\sigma_T}$$ where $$\\sigma_T$$ is the scaled error of the total yield,
+          the definition used before 0.2.1. Kept to reproduce old results.
 
         Args:
             model (RooAbsPdf): the model
@@ -570,26 +615,48 @@ class FitUtils:
             bkgName (str): the background PDF name
             sigEvName (str): the signal yield variable name
             bkgEvName (str): the background yield variable name
+            definition (str, optional): ``'signal_error'``, ``'poisson'`` or ``'legacy'``.
+                Defaults to ``'signal_error'``.
+            fit_result (RooFitResult, optional): the fit result, to include the correlation between the
+                signal and background yields (``'poisson'`` and ``'legacy'``). Defaults to None.
+
+        Raises:
+            ValueError: if ``definition`` is not one of the above.
 
         Returns:
             RooRealVar: the significance stored in a RooRealVar
-        """        
-
+        """
+        if definition not in ('signal_error', 'poisson', 'legacy'):
+            raise ValueError(f"Unknown definition {definition!r}: use 'signal_error', 'poisson' or 'legacy'")
         # Get Number Events from fit
-        events =  self.getIntegralsAndEvents(model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName)
-
-        # then evaluate significance
-        S =  events['Signal']['value']/ events['Total']['error']
-        Serr = events['Signal']['error']/ events['Total']['error']
-
+        events = self.getIntegralsAndEvents(model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName,
+                                            fit_result=fit_result)
+        Sig, SigErr = events['Signal']['value'], events['Signal']['error']
+        Bkg, BkgErr = events['Background']['value'], events['Background']['error']
+        rho = events['Total']['correlation']
+        if definition == 'signal_error':
+            S = Sig / SigErr if SigErr > 0 else float('inf')
+            Serr = 0.
+        elif definition == 'poisson':
+            tot = Sig + Bkg
+            S = Sig / math.sqrt(tot) if tot > 0 else 0.
+            if tot > 0:
+                dS = (Sig + 2. * Bkg) / (2. * tot**1.5)
+                dB = -Sig / (2. * tot**1.5)
+                Serr = math.sqrt(max((dS * SigErr)**2 + (dB * BkgErr)**2 + 2. * dS * dB * rho * SigErr * BkgErr, 0.))
+            else:
+                Serr = 0.
+        else:  # legacy
+            TotErr = events['Total']['error']
+            S = Sig / TotErr
+            Serr = SigErr / TotErr
         # store in r.RooRealVar
-        significance = r.RooRealVar("significance", "significance",0.,1.e4)
+        significance = r.RooRealVar("significance", "significance", 0., 1.e4)
         significance.setVal(S)
         significance.setError(Serr)
         return significance
-
     # Purity
-    def getPurity(self, model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName):
+    def getPurity(self, model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName, fit_result=None):
         """Get the purity of the signal, defined as $$\\frac{S}{S+B}$$
 
         Args:
@@ -601,20 +668,26 @@ class FitUtils:
             bkgName (str): the background PDF name
             sigEvName (str): the signal yield variable name
             bkgEvName (str): the background yield variable name
-        
+            fit_result (RooFitResult, optional): the fit result. If given, the uncertainty includes the
+                correlation between the signal and background yields. Defaults to None (uncorrelated).
+
         Returns:
             RooRealVar: the purity stored in a RooRealVar
         """
 
         # Get Number Events from fit
-        events =  self.getIntegralsAndEvents(model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName)
+        events =  self.getIntegralsAndEvents(model, xmin, xmax, varName, sigName, bkgName, sigEvName, bkgEvName,
+                                             fit_result=fit_result)
 
         # Evaluate purity
         Sig, SigErr, Bkg, BkgErr = events['Signal']['value'], events['Signal']['error'], events['Background']['value'], events['Background']['error']
 #        print(Sig, SigErr, Bkg, BkgErr)
         P =  Sig/ (Sig+ Bkg )
 #        Perr = 1./(Sig+Bkg) * sqrt( SigErr*SigErr + (Sig*Sig/(Sig+Bkg)/(Sig+Bkg))*(SigErr*SigErr + BkgErr*BkgErr) );
-        Perr = 1./pow(Sig+Bkg,2) * math.sqrt( SigErr*SigErr*Bkg*Bkg + Sig*Sig*BkgErr*BkgErr)
+        # dP/dS = B/(S+B)^2, dP/dB = -S/(S+B)^2; the yields are correlated with coefficient rho
+        rho = events['Total']['correlation']
+        Perr = 1./pow(Sig+Bkg,2) * math.sqrt(max(
+            SigErr*SigErr*Bkg*Bkg + Sig*Sig*BkgErr*BkgErr - 2.*rho*Sig*Bkg*SigErr*BkgErr, 0.))
 
         # store in r.RooRealVar
         purity = r.RooRealVar("purity", "purity",0.,1.)

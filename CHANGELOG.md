@@ -7,6 +7,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Behaviour changes
 
+- **`FitUtils.getSignificance` default definition** (#30): it now returns $S/\sigma_S$, the
+  signal yield over its fit uncertainty (`ns / error(ns)`, independent of the window; the
+  fit error already includes the correlation with the background yield). Before it returned
+  the signal yield over the scaled error of the *total* yield, assuming uncorrelated yields.
+  `definition='legacy'` reproduces the old number; `definition='poisson'` gives
+  $S/\sqrt{S+B}$ in the window.
+- **Optional `fit_result`** for `getIntegralsAndEvents`, `getSignificance` and `getPurity`:
+  includes the signal-background yield correlation in the total-yield, significance and
+  purity uncertainties (default: uncorrelated, as before). `getIntegralsAndEvents`
+  returns the correlation used as `['Total']['correlation']`.
+
 - **Upper edge of the last bin is now included everywhere** (#34): `get_bin_id`,
   `get_bin_from_edges`, `get_bin_id_2d` and `get_bin_id_3d` (nested and independent) treat
   the last bin of every axis, and of every nested slice, as closed, like `np.histogram`.
