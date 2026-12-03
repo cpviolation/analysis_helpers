@@ -110,3 +110,14 @@ def test_get_bin_id_2d_nested_y_outside_range_is_minus_one():
 def test_get_bin_id_2d_validates_shape():
     with pytest.raises(ValueError):
         get_bin_id_2d(np.zeros((4, 3)), {0: [0, 1], 1: [0, 1]}, independent=True)
+
+
+def test_adaptive_bin_edges_3d_zero_std_falls_back_to_equal():
+    import numpy as np
+    from analysis_helpers.binning import adaptive_bin_edges_3d, get_bin_id_3d
+    rng = np.random.default_rng(0)
+    xyz = np.column_stack([rng.normal(size=2000), rng.normal(size=2000), np.ones(2000)])
+    res = adaptive_bin_edges_3d(xyz, target_events_per_3d_bin=100, strategy="proportional")
+    assert res["info"]["strategy"] == "equal"
+    assert set(res) == {"bin_edges", "info"}
+    get_bin_id_3d(xyz, res["bin_edges"])

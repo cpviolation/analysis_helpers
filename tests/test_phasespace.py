@@ -96,3 +96,15 @@ def test_decay_time_tmin_only_is_shifted_exponential():
 def test_decay_time_rejects_invalid_window():
     with pytest.raises(ValueError):
         DecayTimePhaseSpace(tmin=2.0, tmax=1.0)
+
+
+def test_final_state_momenta_conserves_energy_and_momentum():
+    import numpy as np
+    from analysis_helpers.phasespace import DalitzPhaseSpace
+    mk, mpi, md = 0.493677, 0.13957, 1.86484
+    phsp = DalitzPhaseSpace(mk, mpi, mpi, md)
+    pts = phsp.uniform_sample(200, rng=np.random.default_rng(0))
+    p4a, p4b, p4c = phsp.final_state_momenta(pts[:, 0], pts[:, 1])
+    total = p4a + p4b + p4c  # components (x, y, z, E) on the last axis
+    assert np.allclose(total[..., :3], 0.0, atol=1e-9)
+    assert np.allclose(total[..., 3], md)
