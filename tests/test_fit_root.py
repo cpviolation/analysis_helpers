@@ -384,3 +384,20 @@ def test_residuals2d_rejects_bad_arguments(fu):
         fu.PlotResiduals2D(m["model"], m["data"], oversample=0, **kw)
     with pytest.raises(ValueError):
         fu.PlotResiduals2D(m["model"], m["data"], range="not_a_range", **kw)
+
+
+@pytest.mark.parametrize("verbose", [False, True])
+def test_save_fit_results_roundtrips_through_results_to_dictionary(fu, tmp_path, verbose):
+    # issue #28: the SaveFitResults table must be readable by the analysis tools
+    m = build()
+    res = fu.Fit(m["model"], m["data"], kSilent=True)
+    fname = str(tmp_path / "fit.res")
+    fu.SaveFitResults(res, fname, verbose=verbose)
+    d = fu.resultsToDictionary(fname)
+    for name in ("mean", "sig", "k", "ns", "nb"):
+        par = m[name]
+        assert d["variables"][name]["val"] == pytest.approx(par.getVal(), rel=1e-3)
+        assert d["variables"][name]["err"] == pytest.approx(par.getError(), rel=1e-2)
+    assert d["status"]["FitStatus"] == str(res.statusCodeHistory(0))
+    assert d["status"]["CovQuality"] == str(res.covQual())
+    assert fu.IsGoodFit(fname) == (res.status() == 0 and res.covQual() == 3)

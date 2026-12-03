@@ -205,3 +205,89 @@ def test_parse_file_written_by_roofit(fu, tmp_path):
     assert d["variables"]["asy"]["err"] == pytest.approx([-0.2, 0.3])
     assert d["variables"]["sigma"]["attributes"]["constant"] is False
     assert d["observables"]["x"]["attributes"]["bins"] == 50
+
+
+# --- tables written by FitUtils.SaveFitResults (issue #28) -------------------
+
+TABLE_SHORT = """
+\t  r.RooFitResult: minimized FCN value: -1234.500000, estimated distance to minimum: 1.2e-05
+\t                covariance matrix quality: Full, accurate covariance matrix
+\t                Status : MINIMIZE = 0 HESSE = 0 
+
+\t    Floating Parameter    FinalValue +/-  Error   
+\t  --------------------  --------------------------
+\t                  mean    5.0000e+00 +/- 1.20e-01
+\t                 sigma    1.0000e-02 +/- 2.30e-03
+
+"""
+
+TABLE_VERBOSE = """
+\t  r.RooFitResult: minimized FCN value: -10.000000, estimated distance to minimum: 3.4e-03
+\t                covariance matrix quality: Approximation only, not accurate
+\t                Status : MINIMIZE = 4 HESSE = 0 
+
+\t    Constant Parameter    Value     
+\t  --------------------  ------------
+\t                   cst    3.0000e+00
+
+\t    Floating Parameter  InitialValue    FinalValue +/-  Error     GblCorr.
+\t  --------------------  ------------  --------------------------  --------
+\t                  mean    4.0000e+00\t    5.0000e+00 +/- 1.20e-01  0.512345
+\t                 sigma    1.0000e-02\t    2.0000e-02 +/- 2.30e-03  <none>
+
+"""
+
+TABLE_ASYM = """
+\t  r.RooFitResult: minimized FCN value: 1.000000, estimated distance to minimum: 1.0e-06
+\t                covariance matrix quality: Full, accurate covariance matrix
+\t                Status : MINIMIZE = 0 MINOS = 0 
+
+\t    Floating Parameter  InitialValue    FinalValue (+HiError,-LoError)    GblCorr.
+\t  --------------------  ------------  ----------------------------------  --------
+\t                  mean    4.0000e+00\t    5.0000e+00+3.00e-01, -2.00e-01  0.100000
+\t                 sigma    1.0000e-02\t    2.0000e-02        +/- 2.30e-03  0.200000
+
+"""
+
+
+def _write(tmp_path, text):
+    p = tmp_path / "table.res"
+    p.write_text(text)
+    return str(p)
+
+
+def test_table_short_format(fu, tmp_path):
+    d = fu.resultsToDictionary(_write(tmp_path, TABLE_SHORT))
+    assert d["variables"]["mean"]["val"] == 5.0 and d["variables"]["mean"]["err"] == 0.12
+    assert d["variables"]["sigma"]["err"] == pytest.approx(2.3e-3)
+    assert d["variables"]["mean"]["range"] is None
+    assert d["status"] == {"EDM": "1.20e-05", "CovQuality": "3", "FitStatus": "0"}
+    assert d["constants"] == {} and d["blind"] is None
+
+
+def test_table_verbose_format_with_constants(fu, tmp_path):
+    d = fu.resultsToDictionary(_write(tmp_path, TABLE_VERBOSE))
+    assert d["constants"]["cst"]["val"] == 3.0 and d["constants"]["cst"]["attributes"]["constant"]
+    assert d["variables"]["mean"]["val"] == 5.0 and d["variables"]["mean"]["err"] == 0.12
+    assert d["variables"]["sigma"]["val"] == 0.02
+    assert d["status"]["FitStatus"] == "4" and d["status"]["CovQuality"] == "1"
+
+
+def test_table_asymmetric_errors_are_low_negative_high_positive(fu, tmp_path):
+    d = fu.resultsToDictionary(_write(tmp_path, TABLE_ASYM))
+    assert d["variables"]["mean"]["err"] == [-0.2, 0.3]
+    assert d["variables"]["sigma"]["err"] == pytest.approx(2.3e-3)
+
+
+def test_table_is_good_fit_and_problem_search(fu, tmp_path):
+    good = _write(tmp_path, TABLE_SHORT)
+    assert fu.IsGoodFit(good) is True
+    assert fu.searchForFitProblems(good) is True
+    bad = tmp_path / "bad.res"
+    bad.write_text(TABLE_VERBOSE)
+    assert fu.IsGoodFit(str(bad)) is False
+
+
+def test_writetofile_format_is_still_detected(fu, results_file):
+    d = fu.resultsToDictionary(results_file)
+    assert d["status"]["FitStatus"] == "0" and d["variables"]["mean"]["range"] == [0.0, 10.0]

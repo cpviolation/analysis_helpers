@@ -1351,7 +1351,12 @@ class FitUtils:
         return data
 
     def SaveFitResults(self, res, oname, verbose = False):
-        """A function to save the fit results to a file in a verbose format
+        """A function to save the fit results to a file in a human-readable table
+
+        The table is a `RooFitResult::Print`-like summary. `resultsToDictionary`, `IsGoodFit`,
+        `searchForFitProblems` and `FitAnalyser` read it too, but it has no parameter ranges, so
+        the range checks are skipped. For files with ranges use `r.RooArgSet.writeToFile()`
+        followed by `AddFitInfo`.
 
         Args:
             res (r.RooFitResult): the output of the fit
@@ -1587,15 +1592,86 @@ class FitUtils:
                 return {'name': vname, 'val': value, 'err': err, 'attributes': attributes, 'range': vrng}
         return None
 
-    def resultsToDictionary(self,resfile):
-        """Decode the output of r.RooArgSet.writeToFile() and return a dictionary of all the variables
+    _COV_QUALITY_CODES = {"Unknown, matrix was externally provided": -1,
+                          "Not calculated at all": 0,
+                          "Approximation only, not accurate": 1,
+                          "Full matrix, but forced positive-definite": 2,
+                          "Full, accurate covariance matrix": 3}
+
+    def _resultsTableToDictionary(self, resfile):
+        """Decode a results file written by `SaveFitResults` (a `RooFitResult::Print`-like table)
+
+        The table has no parameter ranges, so every `range` is `None` and the range checks
+        of `searchForFitProblems` are skipped for these files. `FitStatus` is the status
+        code of the first minimiser step in the status history (usually MINIMIZE or MIGRAD).
 
         Args:
-            resfile (str): the name of the file containing the output of r.RooArgSet.writeToFile()
+            resfile (str): the name of the file written by `SaveFitResults`
+
+        Returns:
+            (dict): the same structure as `resultsToDictionary`
+        """
+        num = r'[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?'
+        res_dict = {'variables':{}, 'status':{}, 'constants':{}, 'observables':{}, 'blind': None}
+        section = None
+        with open(resfile, 'r') as f:
+            for line in f:
+                text = line.strip()
+                if not text: continue
+                m = re.search(r'estimated distance to minimum:\s*(' + num + ')', text)
+                if m:
+                    res_dict['status']['EDM'] = '%.2e' % float(m.group(1))
+                    continue
+                m = re.search(r'covariance matrix quality:\s*(.+)$', text)
+                if m:
+                    code = self._COV_QUALITY_CODES.get(m.group(1).strip())
+                    if code is not None: res_dict['status']['CovQuality'] = str(code)
+                    continue
+                if text.startswith('Status :'):
+                    steps = re.findall(r'(\w+)\s*=\s*(-?\d+)', text)
+                    if steps: res_dict['status']['FitStatus'] = steps[0][1]
+                    continue
+                if text.startswith('Constant Parameter'): section = 'constants'; continue
+                if text.startswith('Floating Parameter'): section = 'variables'; continue
+                if text.startswith('---') or section is None: continue
+                tokens = text.split()
+                name = tokens[0]
+                if section == 'constants':
+                    try: value = float(tokens[1])
+                    except (IndexError, ValueError): continue
+                    res_dict['constants'][name] = {'name': name, 'val': value, 'range': None,
+                                                   'attributes': {'constant': True}}
+                    continue
+                # floating row: [init] final then "+/- err" or "+hi, -lo", then global correlation
+                m = re.match(r'(\S+)\s+(?:(' + num + r')\s+)?(' + num + r')\s*(?:\+/-\s*(' + num + r')|(\+' + num + r'),\s*(-' + num + r'))', text)
+                if not m: continue
+                value = float(m.group(3))
+                if m.group(4) is not None: err = float(m.group(4))
+                else: err = [float(m.group(6)), float(m.group(5))]
+                res_dict['variables'][name] = {'name': name, 'val': value, 'err': err, 'range': None,
+                                               'attributes': {'constant': False}}
+        return res_dict
+
+    def resultsToDictionary(self,resfile):
+        """Decode a fit results file and return a dictionary of all the variables
+
+        Two formats are understood and detected automatically:
+
+        - the output of `r.RooArgSet.writeToFile()`, optionally followed by the
+          `#-- Fit Info --#` block added by `AddFitInfo` (has parameter ranges);
+        - the table written by `SaveFitResults` (and by `fitToData(..., outname=...)`),
+          which has no ranges: every `range` is `None`, so range checks are skipped.
+
+        Args:
+            resfile (str): the name of the results file
 
         Returns:
             (dict): A dictionary in the format `{'variables':{}, 'status':{}, 'constants':{}, 'observables':{}, 'blind': None}`
         """
+        with open(resfile, 'r') as f:
+            head = f.read()
+        if re.search(r'RooFitResult: minimized FCN value|^\s*Floating Parameter', head, re.M):
+            return self._resultsTableToDictionary(resfile)
         res_dict= {'variables':{}, 'status':{}, 'constants':{}, 'observables':{}, 'blind': None}
         with open(resfile, 'r') as f:
             for line in f:
@@ -1696,7 +1772,7 @@ class FitUtils:
         """Check if the fit is good
 
         Args:
-            resfile (str): the name of the file containing the output of r.RooArgSet.writeToFile()
+            resfile (str): the name of a fit results file (either format, see `resultsToDictionary`)
             verbose (bool, optional): verbosity. Defaults to False.
 
         Returns:

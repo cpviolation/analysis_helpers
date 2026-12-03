@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **`resultsToDictionary`, `IsGoodFit`, `searchForFitProblems` and `FitAnalyser` now read the
+  table written by `SaveFitResults`** (and by `fitToData(..., outname=...)`) as well as the
+  `RooArgSet.writeToFile` format; the format is detected automatically (#28). The table has
+  no parameter ranges, so range checks are skipped for it. Existing files and writers are
+  unchanged.
+
 ### Behaviour changes
 
 - **The package is renamed from `analysis_helpers` to `hepbox`** (distribution, import name
