@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-03
 
 ### Behaviour changes
 
@@ -19,6 +19,10 @@ All notable changes to this project are documented here. The format follows
 
 - `adaptive_bin_edges_3d` raised `TypeError` when `bins` was given without
   `target_events_per_3d_bin`; it now works, and raises `ValueError` if neither is given.
+- `DalitzPhaseSpace.final_state_momenta` crashed (`np.zeros` called with an array as shape) (#35).
+- `adaptive_bin_edges_3d`: the fallback to `strategy='equal'` when an axis has zero spread
+  passed its arguments in the wrong order and kept the original strategy (#35).
+- `adaptive_bin_edges_3d` docstring now states that it returns `{'bin_edges', 'info'}`.
 
 ## [0.2.0] - 2026-12-03
 
