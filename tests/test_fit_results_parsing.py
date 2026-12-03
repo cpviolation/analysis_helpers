@@ -291,3 +291,28 @@ def test_table_is_good_fit_and_problem_search(fu, tmp_path):
 def test_writetofile_format_is_still_detected(fu, results_file):
     d = fu.resultsToDictionary(results_file)
     assert d["status"]["FitStatus"] == "0" and d["variables"]["mean"]["range"] == [0.0, 10.0]
+
+
+# --- the LHCb2 style is not applied at import time (issue #33) ---------------
+
+def test_importing_fit_does_not_change_the_matplotlib_style():
+    import subprocess, sys, textwrap
+    code = textwrap.dedent("""
+        import matplotlib
+        matplotlib.use("Agg")
+        before = dict(matplotlib.rcParams)
+        import hepbox.fit
+        after = dict(matplotlib.rcParams)
+        assert before == after, [k for k in before if before[k] != after[k]]
+    """)
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+
+
+def test_use_lhcb_style_sets_the_global_style():
+    import matplotlib as mpl
+    import hepbox
+    with mpl.rc_context():
+        before = dict(mpl.rcParams)
+        hepbox.use_lhcb_style()
+        assert dict(mpl.rcParams) != before
