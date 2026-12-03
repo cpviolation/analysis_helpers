@@ -268,3 +268,119 @@ def test_significance_rejects_unknown_definition(fu):
     m = fitted(fu)
     with pytest.raises(ValueError):
         fu.getSignificance(*window_args(m), definition="nonsense")
+
+
+# --- PlotResiduals2D (#31) ---------------------------------------------------------
+
+def build2d(n=20000, weight=None, seed=3, extended=True):
+    """A fitted 2D toy: Gaussian(x) * Exponential(y). Returns every RooFit object (kept alive)."""
+    r = fit.r
+    x = r.RooRealVar("x2", "x2", 0, 10)
+    y = r.RooRealVar("y2", "y2", 0, 10)
+    m = r.RooRealVar("m2", "m2", 5, 3, 7)
+    s = r.RooRealVar("s2", "s2", 1.2, 0.3, 3)
+    k = r.RooRealVar("k2", "k2", -0.25, -1, 0)
+    gx = r.RooGaussian("gx2", "gx2", x, m, s)  # keep every component alive: PyROOT frees temporaries
+    ey = r.RooExponential("ey2", "ey2", y, k)
+    prod = r.RooProdPdf("prod2", "prod2", r.RooArgList(gx, ey))
+    N = r.RooRealVar("N2", "N2", n, 0, 1e6)
+    model = r.RooExtendPdf("model2", "model2", prod, N) if extended else prod
+    r.RooRandom.randomGenerator().SetSeed(seed)
+    gen = model.generate(r.RooArgSet(x, y), n)
+    if weight is None:
+        data = gen
+    else:
+        w = r.RooRealVar("w2", "w2", 0, 100)
+        data = r.RooDataSet("dw2", "dw2", r.RooArgSet(x, y, w), r.RooFit.WeightVar(w))
+        for i in range(gen.numEntries()):
+            row = gen.get(i)
+            x.setVal(row.getRealValue("x2")); y.setVal(row.getRealValue("y2"))
+            data.add(r.RooArgSet(x, y, w), weight)
+    opts = [r.RooFit.PrintLevel(-1)] + ([r.RooFit.SumW2Error(True)] if weight else [])
+    model.fitTo(data, *opts)
+    return dict(x=x, y=y, m=m, s=s, k=k, gx=gx, ey=ey, prod=prod, N=N, model=model, gen=gen, data=data)
+
+
+def hist_to_array(h):
+    nx, ny = h.GetNbinsX(), h.GetNbinsY()
+    return np.array([[h.GetBinContent(i, j) for j in range(1, ny + 1)] for i in range(1, nx + 1)])
+
+
+def residuals2d(fu, m, **kw):
+    can = fu.PlotResiduals2D(m["model"], m["data"], obsNames=["x2", "y2"], **kw)
+    hRes, hDist, hData, hModel = can["extra"][:4]
+    return dict(can=can, res=hist_to_array(hRes), data=hist_to_array(hData), model=hist_to_array(hModel))
+
+
+def test_residuals2d_model_is_scaled_to_the_expected_yield(fu):
+    m = build2d()
+    o = residuals2d(fu, m)
+    assert o["data"].sum() == pytest.approx(m["data"].sumEntries())
+    assert o["model"].sum() == pytest.approx(m["N"].getVal(), rel=0.01)
+    sel = o["model"] >= 10
+    assert abs(o["res"][sel].mean()) < 0.15 and 0.85 < o["res"][sel].std() < 1.15
+
+
+def test_residuals2d_weighted_data_are_scaled_by_sum_of_weights(fu):
+    m = build2d(weight=2.0)
+    assert m["data"].sumEntries() == pytest.approx(2 * m["data"].numEntries())
+    o = residuals2d(fu, m)
+    # before the fix the model was scaled to numEntries: half the data, residuals shifted by ~ +0.9
+    assert o["model"].sum() == pytest.approx(m["data"].sumEntries(), rel=0.02)
+    sel = o["model"] >= 20  # the same raw-count threshold (10) as without weights
+    assert abs(o["res"][sel].mean()) < 0.15
+    assert 0.8 < o["res"][sel].std() < 1.2
+
+
+def test_residuals2d_non_extended_pdf_is_scaled_to_the_data(fu):
+    m = build2d(extended=False)
+    can = fu.PlotResiduals2D(m["prod"], m["data"], obsNames=["x2", "y2"])
+    hData, hModel = can["extra"][2], can["extra"][3]
+    assert hModel.Integral() == pytest.approx(hData.Integral(), rel=1e-6)
+
+
+def test_residuals2d_pearson_is_calibrated_also_with_weights(fu):
+    for weight in (None, 2.0):
+        m = build2d(weight=weight)
+        o = residuals2d(fu, m, residual="pearson")
+        sel = o["model"] >= 10 * (weight or 1)
+        assert 0.9 < o["res"][sel].std() < 1.1, weight
+        assert np.isfinite(o["res"]).all()
+
+
+def test_residuals2d_oversampling_integrates_the_model_over_the_bin(fu):
+    m = build2d()
+    coarse = dict(xbins=10, ybins=10, residual="pearson")
+    centre = residuals2d(fu, m, oversample=1, **coarse)
+    fine = residuals2d(fu, m, oversample=4, **coarse)
+    sel = fine["model"] >= 5
+    # sampling at the bin centre only broadens the residuals of coarse bins (std ~1.2 vs ~1.0)
+    assert abs(fine["res"][sel].std() - 1) < abs(centre["res"][sel].std() - 1)
+    assert 0.85 < fine["res"][sel].std() < 1.15
+
+
+def test_residuals2d_range_restricts_data_and_model_to_the_window(fu):
+    m = build2d()
+    for v in (m["x"], m["y"]):
+        v.setRange("win", 3.0, 7.0)
+    o = residuals2d(fu, m, range="win", xbins=20, ybins=20)
+    pts = np.array([[m["data"].get(i).getRealValue("x2"), m["data"].get(i).getRealValue("y2")]
+                    for i in range(m["data"].numEntries())])
+    inside = ((pts >= 3.0) & (pts <= 7.0)).all(axis=1).sum()
+    assert o["data"].sum() == pytest.approx(inside, abs=5)
+    # the model is the expected yield in the window, not the total
+    assert o["model"].sum() == pytest.approx(o["data"].sum(), rel=0.05)
+    assert o["model"].sum() < 0.9 * m["N"].getVal()
+    sel = o["model"] >= 10
+    assert 0.8 < o["res"][sel].std() < 1.2
+
+
+def test_residuals2d_rejects_bad_arguments(fu):
+    m = build2d(n=2000)
+    kw = dict(obsNames=["x2", "y2"])
+    with pytest.raises(ValueError):
+        fu.PlotResiduals2D(m["model"], m["data"], residual="nonsense", **kw)
+    with pytest.raises(ValueError):
+        fu.PlotResiduals2D(m["model"], m["data"], oversample=0, **kw)
+    with pytest.raises(ValueError):
+        fu.PlotResiduals2D(m["model"], m["data"], range="not_a_range", **kw)

@@ -195,11 +195,31 @@ can = fu.plotFitAndResiduals(frame, semilog=True)  # same in ROOT: {"canvas": TC
 `plotFitAndResidualsMPL` converts every curve on the frame to matplotlib,
 keeping ROOT's line colours and styles, so the output fits into a
 matplotlib-based workflow. [`pull_array`][analysis_helpers.fit.FitUtils.pull_array]
-gives the pulls as NumPy arrays. `PlotResiduals2D` draws 2D residuals, but with a **different definition**:
-the model histogram is scaled to `data.numEntries()` (not to the weighted or
-expected yield), and the residual is `(data - model) / data_error`, with the
-error set to 1 in empty bins. It does not match the 1D pulls, so do not compare
-them quantitatively
+gives the pulls as NumPy arrays. `PlotResiduals2D` draws the 2D residuals:
+
+```python
+can = fu.PlotResiduals2D(model, data, obsNames=["x", "y"], xbins=40, ybins=40,
+                         residual="data",   # or "pearson"
+                         oversample=4,      # sub-bins per bin used to integrate the model
+                         range="fit")       # plot only a named range (e.g. the fit range)
+```
+
+- The model is converted to expected counts per bin: `expectedEvents` for an
+  extended pdf, otherwise the data in the window. Weighted data are supported.
+- `residual="data"` (default) is `(N - μ) / σ_N` with the data error (`√N`, or
+  `√Σw²` for weighted data) and an error of 1 in empty bins. This is the same
+  convention as the 1D pulls, which use asymmetric Poisson errors instead of `√N`.
+  Even for a correct model its width exceeds 1 when the counts are low.
+- `residual="pearson"` is `(N - μ) / √(μ w̄)`, with `w̄ = Σw²/Σw` (1 if unweighted).
+  It is calibrated for a correct model and needs no special case for empty bins.
+- With few bins, evaluating the pdf only at the bin centre biases the map, so the
+  pdf is sampled `oversample` times more finely on each axis and summed
+  (`oversample=1` restores the bin-centre values).
+- `range` selects a named range defined on both observables. The window is
+  plotted and the model is normalised to it.
+
+Before 0.2.1 the model was scaled to `data.numEntries()`, which shifted the
+residuals of weighted data
 ([issue #31](https://github.com/cpviolation/analysis_helpers/issues/31)).
 
 ## sWeights
