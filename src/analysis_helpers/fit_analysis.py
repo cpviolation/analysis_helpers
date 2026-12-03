@@ -11,7 +11,11 @@ from .plotting import configure_plot_layout
 
 
 class FitAnalyser:
-    """A class to analyse fit results
+    """Analyse a collection of fit-result files.
+
+    Args:
+        fit_results_files (list, optional): paths of the fit-result files. Defaults to an empty list.
+        fit_utils (FitUtils, optional): the helper used to parse the files. Defaults to a new ``FitUtils``.
     """
     def __init__(self, fit_results_files=None, fit_utils=None):
         self.results = [] if fit_results_files is None else fit_results_files

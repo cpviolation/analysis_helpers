@@ -15,8 +15,10 @@ __all__ = ["DalitzPhaseSpace", "DecayTimePhaseSpace", "CombinedPhaseSpace"]
 
 
 class DalitzPhaseSpace:
-    """
-    Class for Dalitz plot (2D) phase space for the 3-body decay D->ABC
+    """Dalitz plot (2D) phase space for the 3-body decay D->ABC.
+
+    Points are arrays whose last axis holds ``(m2ab, m2bc)``, the squared invariant
+    masses of the AB and BC combinations.
     """
 
     def __init__(
@@ -30,12 +32,19 @@ class DalitzPhaseSpace:
         macrange=None,
         symmetric=False,
     ):
-        """
-        Constructor
-          ma - A mass
-          mb - B mass
-          mc - C mass
-          md - D (mother) mass
+        """Define the phase space.
+
+        Args:
+            ma: Mass of particle A.
+            mb: Mass of particle B.
+            mc: Mass of particle C.
+            md: Mass of the decaying (mother) particle D.
+            mabrange: Optional (min, max) range of the AB invariant mass (not squared)
+                restricting the phase space.
+            mbcrange: Optional (min, max) range of the BC invariant mass (not squared).
+            macrange: Optional (min, max) range of the AC invariant mass (not squared).
+            symmetric: If True, restrict to the region ``m2bc > m2ab`` (for decays with
+                two identical particles).
         """
         self.ma = ma
         self.mb = mb
@@ -73,8 +82,13 @@ class DalitzPhaseSpace:
 
 
     def inside(self, x):
-        """
-        Check if the point x=(m2ab, m2bc) is inside the phase space
+        """Check which points are inside the phase space.
+
+        Args:
+            x: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            Boolean array, True for the points inside the (possibly restricted) phase space.
         """
         # points far outside the physical region can produce NaN in the square
         # roots below; NaN compares False, so they are correctly rejected.
@@ -122,18 +136,30 @@ class DalitzPhaseSpace:
 
     
     def filter(self, x):
+        """Keep only the points that are inside the phase space.
+
+        Args:
+            x: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            The subset of ``x`` inside the phase space.
+        """
         return x[self.inside(x)]
 
     #
     def unfiltered_sample(self, size, maximum=None, rng=None):
-        """
-        Return a uniform sample of points in the bounding box of the phase space.
-          size     : number of _initial_ points to generate. Not all of them will fall into phase space,
-                     so the number of points in the output will be <size.
-          majorant : if supplied, add a 3rd dimension to the generated array which is
-                     uniform number from 0 to majorant. Useful for accept-reject toy MC.
-          rng      : optional numpy Generator for reproducible samples. Defaults to the
-                     global ``np.random`` state.
+        """Return a uniform sample of points in the bounding box of the phase space.
+
+        Args:
+            size: Number of _initial_ points to generate. Not all of them will fall into
+                the phase space, so the number of points returned can be smaller.
+            maximum: If given, add a 3rd column to the generated array holding a uniform
+                number from 0 to ``maximum`` (majorant for accept-reject toy MC).
+            rng: Optional numpy Generator for reproducible samples. Defaults to the
+                global ``np.random`` state.
+
+        Returns:
+            Array of shape (size, 2), or (size, 3) if ``maximum`` is given.
         """
         rng = np.random if rng is None else rng
         v = [
@@ -147,28 +173,38 @@ class DalitzPhaseSpace:
 
     #
     def uniform_sample(self, size, maximum=None, rng=None):
-        """
-        Generate uniform sample of point within phase space.
-          size     : number of _initial_ points to generate. Not all of them will fall into phase space,
-                     so the number of points in the output will be <size.
-          majorant : if supplied, add a 3rd dimension to the generated array which is
-                     uniform number from 0 to majorant. Useful for accept-reject toy MC.
-        The returned array is generated immediately using NumPy.
-        ``rng`` is an optional numpy Generator (see :meth:`unfiltered_sample`).
+        """Generate a uniform sample of points within the phase space.
+
+        Args:
+            size: Number of _initial_ points to generate. Not all of them will fall into
+                the phase space, so the number of points returned is smaller.
+            maximum: If given, add a 3rd column holding a uniform number from 0 to
+                ``maximum`` (majorant for accept-reject toy MC).
+            rng: Optional numpy Generator (see :meth:`unfiltered_sample`).
+
+        Returns:
+            Array of points inside the phase space, generated immediately with NumPy.
         """
         return self.filter(self.unfiltered_sample(size, maximum, rng))
 
     
     def rectangular_grid_sample(self, size_ab, size_bc, space_to_sample="DP"):
-        """
-        Create a data sample in the form of rectangular grid of points within the phase space.
+        """Create a sample in the form of a rectangular grid of points within the phase space.
+
         Useful for normalisation.
-          size_ab : number of grid nodes in m2ab range
-          size_bc : number of grid nodes in m2bc range
-          space_to_sample: Sampling is done according to cases below but all of them return DP vars (m^2_{ab}, m^2_{bc}).
-              -if 'DP': Unifrom sampling is in (m^2_{ab}, m^2_{bc})
-              -if 'linDP': Samples in (m_{ab}, m_{bc})
-              -if 'sqDP': Samples in (mPrimeAC, thPrimeAC).
+
+        Args:
+            size_ab: Number of grid nodes in the m2ab range.
+            size_bc: Number of grid nodes in the m2bc range.
+            space_to_sample: Space in which the grid is uniform. All options return
+                Dalitz plot variables (m2ab, m2bc).
+
+                - ``'DP'``: uniform in (m2ab, m2bc).
+                - ``'linDP'``: uniform in (mab, mbc).
+                - ``'sqDP'``: uniform in the square Dalitz plot (mPrimeAC, thPrimeAC).
+
+        Returns:
+            Array of grid points inside the phase space.
         """
         size = size_ab * size_bc
         grid_ab, grid_bc = np.meshgrid(
@@ -216,30 +252,49 @@ class DalitzPhaseSpace:
 
     
     def m2ab(self, sample):
-        """
-        Return m2ab variable (vector) for the input sample
+        """Return the m2ab variable for the input sample.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            The squared invariant mass of the AB combination.
         """
         return sample[..., 0]
 
     
     def m2bc(self, sample):
-        """
-        Return m2bc variable (vector) for the input sample
+        """Return the m2bc variable for the input sample.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            The squared invariant mass of the BC combination.
         """
         return sample[..., 1]
 
     
     def m2ac(self, sample):
-        """
-        Return m2ac variable (vector) for the input sample.
-        It is calculated from m2ab and m2bc
+        """Return the m2ac variable for the input sample, computed from m2ab and m2bc.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            The squared invariant mass of the AC combination.
         """
         return self.msqsum - self.m2ab(sample) - self.m2bc(sample)
 
     
     def cos_helicity_ab(self, sample):
-        """
-        Calculate cos(helicity angle) of the AB resonance
+        """Calculate the cosine of the helicity angle of the AB resonance.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            cos(helicity angle) of the AB combination.
         """
         return cos_helicity_angle_dalitz(
             self.m2ab(sample), self.m2bc(sample), self.md, self.ma, self.mb, self.mc
@@ -247,8 +302,13 @@ class DalitzPhaseSpace:
 
     
     def cos_helicity_bc(self, sample):
-        """
-        Calculate cos(helicity angle) of the BC resonance
+        """Calculate the cosine of the helicity angle of the BC resonance.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            cos(helicity angle) of the BC combination.
         """
         return cos_helicity_angle_dalitz(
             self.m2bc(sample), self.m2ac(sample), self.md, self.mb, self.mc, self.ma
@@ -256,8 +316,13 @@ class DalitzPhaseSpace:
 
     
     def cos_helicity_ac(self, sample):
-        """
-        Calculate cos(helicity angle) of the AC resonance
+        """Calculate the cosine of the helicity angle of the AC resonance.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            cos(helicity angle) of the AC combination.
         """
         return cos_helicity_angle_dalitz(
             self.m2ac(sample), self.m2ab(sample), self.md, self.mc, self.ma, self.mb
@@ -265,8 +330,13 @@ class DalitzPhaseSpace:
 
     
     def m_prime_ac(self, sample):
-        """
-        Square Dalitz plot variable m'
+        """Square Dalitz plot variable m' in the AC frame.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            m' = arccos(2 (mAC - mAC_min) / (mAC_max - mAC_min) - 1) / pi, in [0, 1].
         """
         mac = np.sqrt(self.m2ac(sample))
         return (
@@ -281,15 +351,25 @@ class DalitzPhaseSpace:
 
     
     def theta_prime_ac(self, sample):
-        """
-        Square Dalitz plot variable theta'
+        """Square Dalitz plot variable theta' in the AC frame.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            theta' = arccos(cos_helicity_ac) / pi, in [0, 1].
         """
         return np.arccos(self.cos_helicity_ac(sample)) / np.pi
 
     
     def m_prime_ab(self, sample):
-        """
-        Square Dalitz plot variable m'
+        """Square Dalitz plot variable m' in the AB frame.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            m' = arccos(2 (mAB - mAB_min) / (mAB_max - mAB_min) - 1) / pi, in [0, 1].
         """
         mab = np.sqrt(self.m2ab(sample))
         return (
@@ -304,9 +384,16 @@ class DalitzPhaseSpace:
 
     
     def from_square_dalitz_plot(self, mprimeac, thprimeac):
-        """
-        sample: Given mprimeac and thprimeac, returns 2D tensor for (m2ab, m2bc).
-        Make sure you don't pass in sqDP corner points as they lie outside phsp.
+        """Convert square Dalitz plot variables to ``(m2ab, m2bc)``.
+
+        Do not pass the square Dalitz plot corner points, as they lie outside the phase space.
+
+        Args:
+            mprimeac: Square Dalitz plot variable m' (AC frame).
+            thprimeac: Square Dalitz plot variable theta' (AC frame).
+
+        Returns:
+            Array of shape (N, 2) with columns ``(m2ab, m2bc)``.
         """
         m2AC = (
             0.25
@@ -358,9 +445,13 @@ class DalitzPhaseSpace:
 
     
     def square_dalitz_plot_jacobian(self, sample):
-        """
-        sample: [mAB^2, mBC^2]
-        Return the jacobian determinant (|J|) of tranformation from dmAB^2*dmBC^2 -> |J|*dMpr*dThpr where Mpr, Thpr are defined in (AC) frame.
+        """Jacobian determinant of the transformation to the square Dalitz plot.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            |J| in dm2ab dm2bc -> |J| dm' dtheta', with m' and theta' defined in the AC frame.
         """
         mPrime = self.m_prime_ac(sample)
         thPrime = self.theta_prime_ac(sample)
@@ -386,23 +477,37 @@ class DalitzPhaseSpace:
 
     
     def invariant_mass_jacobian(self, sample):
-        """
-        sample: [mAB^2, mBC^2]
-        Return the jacobian determinant (|J|) of tranformation from dmAB^2*dmBC^2 -> |J|*dmAB*dmBC. |J| = 4*mAB*mBC
+        """Jacobian determinant of the transformation from squared to plain invariant masses.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            |J| = 4 mAB mBC, in dm2ab dm2bc -> |J| dmAB dmBC.
         """
         return 4.0 * np.sqrt(self.m2ab(sample)) * np.sqrt(self.m2bc(sample))
 
     
     def theta_prime_ab(self, sample):
-        """
-        Square Dalitz plot variable theta'
+        """Square Dalitz plot variable theta' in the AB frame.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            theta' = arccos(-cos_helicity_ab) / pi, in [0, 1].
         """
         return np.arccos(-self.cos_helicity_ab(sample)) / np.pi
 
     
     def m_prime_bc(self, sample):
-        """
-        Square Dalitz plot variable m'
+        """Square Dalitz plot variable m' in the BC frame.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            m' = arccos(2 (mBC - mBC_min) / (mBC_max - mBC_min) - 1) / pi, in [0, 1].
         """
         mbc = np.sqrt(self.m2bc(sample))
         return (
@@ -417,24 +522,41 @@ class DalitzPhaseSpace:
 
     
     def theta_prime_bc(self, sample):
-        """
-        Square Dalitz plot variable theta'
+        """Square Dalitz plot variable theta' in the BC frame.
+
+        Args:
+            sample: Array whose last axis holds ``(m2ab, m2bc)``.
+
+        Returns:
+            theta' = arccos(-cos_helicity_bc) / pi, in [0, 1].
         """
         return np.arccos(-self.cos_helicity_bc(sample)) / np.pi
 
     
     def from_vectors(self, m2ab, m2bc):
-        """
-        Create Dalitz plot tensor from two vectors of variables, m2ab and m2bc
+        """Create a Dalitz plot array from two vectors of variables.
+
+        Args:
+            m2ab: Squared invariant masses of the AB combination.
+            m2bc: Squared invariant masses of the BC combination.
+
+        Returns:
+            Array of shape (N, 2) with columns ``(m2ab, m2bc)``.
         """
         return np.stack([m2ab, m2bc], axis=1)
 
     
     def final_state_momenta(self, m2ab, m2bc):
-        """
-        Calculate 4-momenta of final state tracks in a certain reference frame
-        (decay is in x-z plane, particle A moves along z axis)
-          m2ab, m2bc : invariant masses of AB and BC combinations
+        """Calculate the 4-momenta of the final-state tracks in a given reference frame.
+
+        The decay is in the x-z plane and particle A moves along the z axis.
+
+        Args:
+            m2ab: Squared invariant mass of the AB combination.
+            m2bc: Squared invariant mass of the BC combination.
+
+        Returns:
+            Tuple ``(p4a, p4b, p4c)`` of Lorentz vectors (spatial components, then energy).
         """
 
         m2ac = self.msqsum - m2ab - m2bc
@@ -469,9 +591,15 @@ class DalitzPhaseSpace:
         return (p4a, p4b, p4c)
 
     def dimensionality(self):
+        """Return the dimensionality of the phase space (2)."""
         return 2
 
     def bounds(self) :
+        """Return the bounding box of the phase space.
+
+        Returns:
+            List ``[(minab, maxab), (minbc, maxbc)]`` of squared-mass ranges.
+        """
         return [(self.minab, self.maxab), (self.minbc, self.maxbc)]
 
 
@@ -486,6 +614,16 @@ class DecayTimePhaseSpace:
     """
 
     def __init__(self, tau: float = 1.0, tmin: float = 0.0, tmax: float = float("inf")):
+        """Define the decay-time phase space.
+
+        Args:
+            tau: Lifetime of the exponential distribution.
+            tmin: Lower edge of the decay-time window.
+            tmax: Upper edge of the decay-time window (may be infinite).
+
+        Raises:
+            ValueError: if ``0 <= tmin < tmax`` does not hold.
+        """
         if not 0.0 <= tmin < tmax:
             raise ValueError("Require 0 <= tmin < tmax")
         self.tau = tau
@@ -494,32 +632,58 @@ class DecayTimePhaseSpace:
 
     # ------------------------------------------------------------------
     def dimensionality(self) -> int:
+        """Return the dimensionality of the phase space (1)."""
         return 1
 
     def bounds(self):
+        """Return the bounding box of the phase space.
+
+        Returns:
+            List ``[(tmin, tmax)]``.
+        """
         return [(self.tmin, self.tmax)]
 
     # ------------------------------------------------------------------
     def inside(self, x: np.ndarray) -> np.ndarray:
-        """Boolean mask: True where tmin < t < tmax.
+        """Boolean mask: True where ``tmin < t < tmax``.
 
-        ``x`` may be shape (N,) or (N, 1); returns shape (N,).
+        Args:
+            x: Decay times, shape (N,) or (N, 1).
+
+        Returns:
+            Boolean array of shape (N,).
         """
         t = x[:, 0] if x.ndim == 2 else x
         return (t > self.tmin) & (t < self.tmax)
 
     def filter(self, x: np.ndarray) -> np.ndarray:
+        """Keep only the points that are inside the phase space.
+
+        Args:
+            x: Array of decay times, shape (N,) or (N, 1).
+
+        Returns:
+            The subset of ``x`` with ``tmin < t < tmax``.
+        """
         return x[self.inside(x)]
 
     # ------------------------------------------------------------------
     def unfiltered_sample(self, size: int, maximum=None, rng=None) -> np.ndarray:
-        """Generate *size* points; returns shape (size, 1) [or (size, 2) with majorant].
+        """Generate decay-time points.
 
-        Decay times are drawn via the truncated inverse-CDF
-        t = tmin - tau * ln(1 - U * (1 - exp(-(tmax - tmin)/tau))), U~Uniform(0,1),
-        which is exactly the exponential conditioned on tmin < t < tmax.
-        If ``maximum`` is given, an extra uniform(0, maximum) column is appended
-        (classic majorant column for accept-reject MC).
+        Decay times are drawn via the truncated inverse CDF
+        ``t = tmin - tau * ln(1 - U * (1 - exp(-(tmax - tmin)/tau)))`` with
+        ``U ~ Uniform(0, 1)``, which is exactly the exponential conditioned on
+        ``tmin < t < tmax``.
+
+        Args:
+            size: Number of points to generate.
+            maximum: If given, append a uniform(0, ``maximum``) column (majorant column
+                for accept-reject MC).
+            rng: Optional numpy Generator. Defaults to the global ``np.random`` state.
+
+        Returns:
+            Array of shape (size, 1), or (size, 2) if ``maximum`` is given.
         """
         rng = np.random if rng is None else rng
         u = rng.uniform(0.0, 1.0, size)
@@ -531,12 +695,28 @@ class DecayTimePhaseSpace:
         return np.concatenate(cols, axis=1)
 
     def uniform_sample(self, size: int, maximum=None, rng=None) -> np.ndarray:
-        """Filtered sample — all points already satisfy tmin < t < tmax by construction."""
+        """Generate a filtered sample; all points satisfy ``tmin < t < tmax`` by construction.
+
+        Args:
+            size: Number of points to generate.
+            maximum: If given, append a uniform(0, ``maximum``) column.
+            rng: Optional numpy Generator.
+
+        Returns:
+            Array of shape (size, 1), or (size, 2) if ``maximum`` is given.
+        """
         return self.filter(self.unfiltered_sample(size, maximum, rng))
 
     # ------------------------------------------------------------------
     def t(self, sample: np.ndarray) -> np.ndarray:
-        """Extract the decay-time column; returns shape (N,)."""
+        """Extract the decay-time column.
+
+        Args:
+            sample: Array of shape (N,) or (N, 1).
+
+        Returns:
+            Array of shape (N,).
+        """
         return sample[:, 0] if sample.ndim == 2 else sample
 
 
@@ -550,14 +730,26 @@ class CombinedPhaseSpace:
     """
 
     def __init__(self, phsp1, phsp2):
+        """Combine two phase spaces.
+
+        Args:
+            phsp1: First phase space (occupies the first columns).
+            phsp2: Second phase space (occupies the remaining columns).
+        """
         self.phsp1 = phsp1
         self.phsp2 = phsp2
 
     # ------------------------------------------------------------------
     def dimensionality(self) -> int:
+        """Return the sum of the dimensionalities of the two phase spaces."""
         return self.phsp1.dimensionality() + self.phsp2.dimensionality()
 
     def bounds(self):
+        """Return the concatenated bounds of the two phase spaces.
+
+        Returns:
+            List of (min, max) tuples, ``phsp1`` first.
+        """
         return self.phsp1.bounds() + self.phsp2.bounds()
 
     # ------------------------------------------------------------------
@@ -571,17 +763,39 @@ class CombinedPhaseSpace:
 
     # ------------------------------------------------------------------
     def inside(self, x: np.ndarray) -> np.ndarray:
+        """Check which points are inside both phase spaces.
+
+        Args:
+            x: Array whose last axis holds the columns of ``phsp1`` followed by those of ``phsp2``.
+
+        Returns:
+            Boolean array, True where both components are inside their phase space.
+        """
         return self.phsp1.inside(self.data1(x)) & self.phsp2.inside(self.data2(x))
 
     def filter(self, x: np.ndarray) -> np.ndarray:
+        """Keep only the points that are inside both phase spaces.
+
+        Args:
+            x: Array whose last axis holds the columns of ``phsp1`` followed by those of ``phsp2``.
+
+        Returns:
+            The subset of ``x`` inside the combined phase space.
+        """
         return x[self.inside(x)]
 
     # ------------------------------------------------------------------
     def unfiltered_sample(self, size: int, maximum=None, rng=None) -> np.ndarray:
-        """Generate *size* combined points.
+        """Generate combined points.
 
-        ``maximum`` is forwarded to ``phsp2`` (majorant column for accept-reject),
-        consistently with the TF original. ``rng`` is an optional numpy Generator.
+        Args:
+            size: Number of points to generate.
+            maximum: Forwarded to ``phsp2`` (majorant column for accept-reject), consistently
+                with the TF original.
+            rng: Optional numpy Generator, forwarded to both phase spaces when given.
+
+        Returns:
+            Array with the columns of ``phsp1`` followed by those of ``phsp2``.
         """
         # only forward ``rng`` when given, so custom phase spaces without it keep working
         kw = {} if rng is None else {"rng": rng}
@@ -594,4 +808,14 @@ class CombinedPhaseSpace:
         return np.concatenate([s1, s2], axis=1)
 
     def uniform_sample(self, size: int, maximum=None, rng=None) -> np.ndarray:
+        """Generate a filtered sample of combined points.
+
+        Args:
+            size: Number of initial points to generate.
+            maximum: Forwarded to ``phsp2`` (majorant column for accept-reject).
+            rng: Optional numpy Generator.
+
+        Returns:
+            Array of the generated points that fall inside the combined phase space.
+        """
         return self.filter(self.unfiltered_sample(size, maximum, rng))

@@ -99,6 +99,23 @@ def calculate_significance_and_purity(data, signal_range, sidebands_ranges):
 def significance_and_purity_values(data,variable, metric_variable,
                                 signal_range, sidebands_ranges, selections,
                                 selection_type='>'):
+    """Calculate significance and purity for a scan of cuts on a variable.
+
+    Args:
+        data (DataFrame): the data, indexable by column name.
+        variable (str): the column on which the cut is applied.
+        metric_variable (str): the column used to define signal and sidebands (e.g. a mass).
+        signal_range (ndarray): a 2-element array with the signal range.
+        sidebands_ranges (ndarray): a 2x2 array with the sidebands ranges.
+        selections (iterable): the cut values to scan.
+        selection_type (str, optional): ``'>'`` or ``'<'``. Defaults to ``'>'``.
+
+    Raises:
+        ValueError: if ``selection_type`` is not ``'>'`` or ``'<'``.
+
+    Returns:
+        list: one dictionary per cut, as returned by :func:`calculate_significance_and_purity`.
+    """
     metrics_values = []
     for sel in selections:
         if selection_type == '>':
@@ -136,6 +153,23 @@ def calculate_significance_and_puritySW(data, signal_weights, background_weights
 def significance_and_purity_valuesSW(data, variable, metric_variable,
                                    signal_weights, background_weights, selections,
                                    selection_type='>'):
+    """Calculate significance and purity for a scan of cuts, using sWeights.
+
+    Args:
+        data (DataFrame): the data, indexable by column name.
+        variable (str): the column on which the cut is applied.
+        metric_variable (str): the column passed to the metric calculation.
+        signal_weights (ndarray): per-candidate signal weights (same length as ``data``).
+        background_weights (ndarray): per-candidate background weights.
+        selections (iterable): the cut values to scan.
+        selection_type (str, optional): ``'>'`` or ``'<'``. Defaults to ``'>'``.
+
+    Raises:
+        ValueError: if ``selection_type`` is not ``'>'`` or ``'<'``.
+
+    Returns:
+        list: one dictionary per cut, as returned by :func:`calculate_significance_and_puritySW`.
+    """
     metrics_values = []
     for sel in selections:
         if selection_type == '>':
