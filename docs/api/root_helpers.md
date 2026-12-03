@@ -1,6 +1,6 @@
 # root_helpers
 
 !!! note "ROOT required"
-    This module requires PyROOT. See [checking ROOT availability](../index.md#checking-root-availability).
+    This module requires PyROOT. See [Installation](../installation.md#root-is-optional).
 
 ::: analysis_helpers.root_helpers
