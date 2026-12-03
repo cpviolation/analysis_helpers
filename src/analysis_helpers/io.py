@@ -1,7 +1,8 @@
 from ._root_import import import_root_with_proxy
 r, _HAS_ROOT = import_root_with_proxy()
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from itertools import repeat
+from numbers import Integral
 from typing import Iterable, Iterator
 from tqdm import tqdm
 import uproot
@@ -30,6 +31,15 @@ def load_data(filename):
     return data
 
 
+def _as_branch_list(branches):
+    """Normalise ``branches`` (None, a single name or an iterable of names) to a list or None."""
+    if branches is None:
+        return None
+    if isinstance(branches, str):
+        return [branches]
+    return list(branches)
+
+
 def _load_single_file_df(path, branches, tree_name, chunk_size) -> tuple[str, pd.DataFrame] | None:
     """Read one ROOT file into a dataframe.
 
@@ -44,7 +54,19 @@ def _load_single_file_df(path, branches, tree_name, chunk_size) -> tuple[str, pd
             for part in tree.iterate(branches, library='pd', step_size=chunk_size):
                 parts.append(part)
             if parts:
-                return path, pd.concat(parts, ignore_index=True)
+                df = pd.concat(parts, ignore_index=True)
+                # uproot silently returns no columns for unknown branch names
+                missing = [b for b in _as_branch_list(branches) or []
+                           if isinstance(b, str) and b not in df.columns]
+                if missing:
+                    warnings.warn(f"Branches {missing} not found in tree '{tree_name}' of {path}",
+                                  RuntimeWarning)
+                return path, df
+            warnings.warn(f"Tree '{tree_name}' in {path} has no entries; file skipped", RuntimeWarning)
+            return None
+    except KeyError as exc:
+        warnings.warn(f"Tree '{tree_name}' not found in {path} ({exc}); file skipped", RuntimeWarning)
+        return None
     except Exception as exc:
         # skip unreadable files, but tell the user
         warnings.warn(f"Skipping unreadable file {path}: {exc}", RuntimeWarning)
@@ -90,18 +112,39 @@ def iter_file_dfs(
                 yield result
         return
 
-    with ThreadPoolExecutor(max_workers=n_workers) as executor:
-        mapped = executor.map(
-            _load_single_file_df,
-            paths,
-            repeat(branches),
-            repeat(tree_name),
-            repeat(chunk_size),
-        )
-        iterator = tqdm(mapped, desc='Loading files') if progress else mapped
-        for result in iterator:
+    # Bounded sliding window of futures: results are yielded in input order,
+    # memory stays bounded and abandoning the generator stops further reads.
+    total = len(paths) if hasattr(paths, '__len__') else None
+    bar = tqdm(total=total, desc='Loading files') if progress else None
+    path_iter = iter(paths)
+    pending = deque()
+    executor = ThreadPoolExecutor(max_workers=n_workers)
+
+    def submit_next():
+        try:
+            p = next(path_iter)
+        except StopIteration:
+            return False
+        pending.append(executor.submit(_load_single_file_df, p, branches, tree_name, chunk_size))
+        return True
+
+    try:
+        for _ in range(2 * n_workers):
+            if not submit_next():
+                break
+        while pending:
+            result = pending.popleft().result()
+            submit_next()
+            if bar is not None:
+                bar.update(1)
             if result is not None:
                 yield result
+    finally:
+        for fut in pending:
+            fut.cancel()
+        executor.shutdown(wait=True, cancel_futures=True)
+        if bar is not None:
+            bar.close()
 
 
 def get_concat_df(name, data_files,
@@ -119,25 +162,31 @@ def get_concat_df(name, data_files,
         library (str, optional): the library to convert the data to. Defaults to None.
 
     Raises:
-        ValueError: Invalid data type for source
-        ValueError: Invalid list for data type in source
-        ValueError: Invalid name for data type in source
+        ValueError: if data_files is not a list/tuple, library is invalid, or both
+            branches and filter are given
 
     Returns:
         array: An array with all or the specified variables
     """
-    if type(data_files) is not list:
+    if not isinstance(data_files, (list, tuple)):
         raise ValueError('Invalid data (not a list)')
     if library not in [None, 'pd', 'np']:
         raise ValueError(f'Invalid library: {library} (must be in [None, "pd", "np"])')
     data_files = reduce_data_files(data_files, nfiles, nstart)
-    df = uproot.concatenate([f"{fname}:{name}" for fname in data_files],
-                                   step_size = '200 MB',
-                                   expressions=branches, filter_name=filter)
+    # Only forward the selection arguments that were given: passing
+    # ``filter_name=None`` together with ``expressions`` makes uproot raise.
+    if branches is not None and filter is not None:
+        raise ValueError('Pass either branches or filter, not both')
+    selection = {}
+    if branches is not None:
+        selection['expressions'] = branches
+    if filter is not None:
+        selection['filter_name'] = filter
+    files = [f"{fname}:{name}" for fname in data_files]
     if library == 'pd':
-        # Convert to pandas DataFrame
-        pd_df = pd.DataFrame(ak.to_list(df))
-        return pd_df
+        # let uproot build the DataFrame directly
+        return uproot.concatenate(files, step_size='200 MB', library='pd', **selection)
+    df = uproot.concatenate(files, step_size='200 MB', **selection)
     if library == 'np':
         # Convert to numpy array
         np_df = df.to_numpy()
@@ -185,7 +234,9 @@ def load_df_incremental(
         all_parts.append(file_df)
     if all_parts:
         return pd.concat(all_parts, ignore_index=True)
-    return pd.DataFrame(columns=branches)
+    warnings.warn("No data could be loaded from any input file; returning an empty DataFrame",
+                  RuntimeWarning)
+    return pd.DataFrame(columns=_as_branch_list(branches))
 
 
 def cache_is_valid(paths, cache_path):
@@ -235,22 +286,25 @@ def reduce_data_files(data_files, nfiles=None, nstart=None):
     Returns:
         list: the subset of data files
     """
-    if type(data_files) is not list:
+    if not isinstance(data_files, (list, tuple)):
         raise ValueError('Invalid data (not a list)')
-    if nstart is not None and type(nstart) is not int:
+    if nstart is not None and (not isinstance(nstart, Integral) or isinstance(nstart, bool)):
         raise ValueError(f'Invalid nstart: {nstart} (not an integer)')
-    if nfiles is not None and type(nfiles) is not int:
+    if nfiles is not None and (not isinstance(nfiles, Integral) or isinstance(nfiles, bool)):
         raise ValueError(f'Invalid nfiles: {nfiles} (not an integer)')
     if nstart is None:
         nstart = 0
-    if nfiles is None:
-        nfiles = len(data_files)-nstart
-    if nfiles < 0 or nstart < 0:
-        raise ValueError(f'Invalid parameters: {nstart} and {nfiles} (must be positive)')
+    if nstart < 0:
+        raise ValueError(f'Invalid parameters: nstart={nstart} (must be positive)')
     if nstart > len(data_files):
         raise ValueError(f'Invalid parameters: {nstart} (greater than the number of files)')
+    if nfiles is None:
+        nfiles = len(data_files)-nstart
+    if nfiles < 0:
+        raise ValueError(f'Invalid parameters: nfiles={nfiles} (must be positive)')
     if nfiles > len(data_files)-nstart:
-        print(f'Invalid parameters: {nfiles} (greater than the number of files). Reducing to {len(data_files)-nstart}')
+        warnings.warn(f'Invalid parameters: {nfiles} (greater than the number of files). Reducing to {len(data_files)-nstart}',
+                      RuntimeWarning)
         nfiles = len(data_files)-nstart
     return data_files[nstart:nstart+nfiles]
 
@@ -273,12 +327,13 @@ def get_rdf(name, data,
     Returns:
         ROOT.RDataFrame: A `ROOT.RDataFrame` with all the data
     """
-    if not type(data) is list:
+    if not isinstance(data, (list, tuple)):
         raise ValueError('Invalid data (not a list)')
     require_root()
     data_files = reduce_data_files(data, nfiles, nstart)
     if verbose: 
         print(data_files)
+    data_files = [os.fspath(p) for p in data_files]
     rdf = r.RDataFrame(name, data_files) if daskclient is None  else \
           r.RDF.Experimental.Distributed.Dask.RDataFrame(name, data_files, daskclient=daskclient)
     return rdf
