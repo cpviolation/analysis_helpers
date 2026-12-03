@@ -38,6 +38,14 @@ All notable changes to this project are documented here. The format follows
   `#font`, `#color`, ...) are removed, keeping their arguments, instead of raising a
   matplotlib parse error at draw time.
 
+- **`FitUtils.PlotResiduals2D` model and options** (#31): the model histogram is now scaled to the
+  expected yield (`expectedEvents` of an extended pdf, otherwise the data in the window) instead of
+  `numEntries`, so weighted data are no longer offset (the residuals of data with weight 2 were
+  shifted by about +0.9). The pdf is integrated over each bin by sampling it `oversample=4` times
+  more finely per axis instead of at the bin centre, which removes a bias for coarse binnings
+  (`oversample=1` restores the old values). New arguments: `residual='data'|'pearson'` (default
+  `'data'`, unchanged), `oversample`, and `range` (plot and normalise to a named range).
+
 ### Fixed
 
 - `adaptive_bin_edges_3d` raised `TypeError` when `bins` was given without

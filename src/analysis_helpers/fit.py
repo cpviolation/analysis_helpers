@@ -1,5 +1,6 @@
 from ._root_import import import_root_with_proxy
 r, _HAS_ROOT = import_root_with_proxy()
+import builtins
 import math
 import re
 import warnings
@@ -1095,8 +1096,25 @@ class FitUtils:
                 r.RooMsgService.instance().reset()
     
 
-    def PlotResiduals2D(self, model, data, obsNames=None, cname='2Dresiduals', title='residuals2D', tagLeft = '', tagRight = '', xbins=50, ybins=50):
+    def PlotResiduals2D(self, model, data, obsNames=None, cname='2Dresiduals', title='residuals2D',
+                        tagLeft = '', tagRight = '', xbins=50, ybins=50,
+                        residual='data', oversample=4, range=None):
         """Plot the fit residuals in a 2D histogram
+
+        The model is converted to expected counts per bin: ``expectedEvents`` for an extended pdf
+        (``sumEntries`` of the data in the window otherwise), distributed according to the pdf. The
+        pdf is integrated over each bin by sampling it ``oversample`` times more finely on each axis
+        (sampling at the bin centre only biases coarse binnings). Weighted data are supported.
+
+        Two residual definitions are available (``N`` data, ``mu`` model counts in the bin):
+
+        - ``'data'`` (default): $$\\frac{N-\\mu}{\\sigma_N}$$ with ``sigma_N`` the data error
+          (``sqrt(N)``, or ``sqrt(sum w^2)`` for weighted data), set to 1 in empty bins. This is also the
+          convention of the 1D pulls (:meth:`pull_array`), except that those use asymmetric Poisson errors.
+          Its width is larger than 1 for low counts even when the model is right.
+        - ``'pearson'``: $$\\frac{N-\\mu}{\\sqrt{\\mu\\,\\bar w}}$$ with ``w`` the mean weight
+          (``sum w^2 / sum w``, 1 if unweighted). It is calibrated for a correct model and needs no
+          special case for empty bins.
 
         Args:
             model (RooAbsPdf): the model used in the fit
@@ -1108,10 +1126,24 @@ class FitUtils:
             tagRight (str, optional): text to be added on the top right of the canvas. Defaults to ''.
             xbins (int, optional): number of bins on the x axis. Defaults to 50.
             ybins (int, optional): number of bins on the y axis. Defaults to 50.
+            residual (str, optional): ``'data'`` or ``'pearson'``. Defaults to ``'data'``.
+            oversample (int, optional): sub-bins per bin and axis used to integrate the model. Defaults to 4.
+            range (str, optional): name of a range defined on both observables (for example the range of
+                the fit). Only that window is plotted, and the model is normalised to it. Defaults to the
+                full range of the observables.
+
+        Raises:
+            ValueError: if ``residual`` is unknown, ``oversample`` is not a positive integer, or
+                ``range`` is not defined on the observables.
 
         Returns:
             dict(canvas, extra): a canvas and a list of extra objects to be added to the canvas
         """
+        if residual not in ('data', 'pearson'):
+            raise ValueError(f"Unknown residual {residual!r}: use 'data' or 'pearson'")
+        if int(oversample) != oversample or oversample < 1:
+            raise ValueError('oversample must be a positive integer')
+        oversample = int(oversample)
         # Check the number of variables
         if obsNames is None:
             obsNames = []
@@ -1133,31 +1165,55 @@ class FitUtils:
             print('Could not plot 2D residuals. The number of projection variables found in dataset is not 2', obsNames)
             return 0
 
-        # Create an histogram out of the data
+        # Window to plot: the full range of the observables, or a named range
         x, y = obs.find(obsNames[0]), obs.find(obsNames[1])
-        cut = '%.2f < %s && %s < %.2f && %.2f < %s && %s < %.2f' % (x.getMin(), x.GetName(), x.GetName(), x.getMax(),
-                                                                    y.getMin(), y.GetName(), y.GetName(), y.getMax())
-        hData = data.createHistogram(x, y, xbins, ybins, cut, "hData_"+data.GetName())
+        if range is not None and not (x.hasRange(range) and y.hasRange(range)):
+            raise ValueError(f"Range {range!r} is not defined on both observables {obsNames}")
+        (xlo, xhi), (ylo, yhi) = [((v.getMin(range), v.getMax(range)) if range is not None
+                                   else (v.getMin(), v.getMax())) for v in (x, y)]
 
-        # Create an histogram out of the model and scale it to data
-        hModel = hData.Clone("hModel_"+model.GetName())
-        hModel.Scale(0.)
-        model.fillHistogram(hModel, obsList, data.numEntries())
+        # Histogram of the data in the window (Sumw2: errors are sqrt(sum w^2), also for weighted data)
+        hData = r.TH2D("hData_"+data.GetName(), "hData_"+data.GetName(), xbins, xlo, xhi, ybins, ylo, yhi)
+        hData.SetDirectory(0)
+        hData.Sumw2()
+        data.fillHistogram(hData, obsList)
+        nData = hData.Integral()
+        # mean weight, sum(w^2) / sum(w): 1 for unweighted data
+        sumw2 = sum(hData.GetBinError(ix, iy)**2
+                    for ix in builtins.range(1, xbins+1) for iy in builtins.range(1, ybins+1))
+        meanw = sumw2 / nData if nData > 0 else 1.
+
+        # Model: pdf sampled on a grid `oversample` times finer, then summed back to the data binning
+        hFine = r.TH2D("hFine_"+model.GetName(), "hFine_"+model.GetName(), xbins*oversample, xlo, xhi,
+                       ybins*oversample, ylo, yhi)
+        hFine.SetDirectory(0)
+        model.fillHistogram(hFine, obsList, 1.)
+        hModel = hFine.Rebin2D(oversample, oversample, "hModel_"+model.GetName()) if oversample > 1 else hFine
+        hModel.SetDirectory(0)
+        # scale to expected counts: expected events of an extended pdf, else the data in the window
+        if model.canBeExtended():
+            hModel.Scale(model.expectedEvents(obs))
+        elif hModel.Integral() > 0:
+            hModel.Scale(nData / hModel.Integral())
 
         # Build residuals histogram
         hRes = hData.Clone('hRes_'+cname)
-        hRes.Sumw2()
+        hRes.SetDirectory(0)
         hDist = r.TH1D('hDist_'+cname,'hDist_'+cname,21,-5,5)
+        hDist.SetDirectory(0)
         hDist.GetXaxis().SetTitle('Residuals')
-        for x in range(1,xbins+1):
-            for y in range(1,ybins+1):
-                err= 1 if hData.GetBinError(x,y) == 0 else hData.GetBinError(x,y)
-                #                    val = (hData.GetBinContent(x,y) - hModel.GetBinContent(x,y) )/ hData.GetBinError(x,y)
-                val = (hData.GetBinContent(x,y) - hModel.GetBinContent(x,y) )/ err
+        for ix in builtins.range(1,xbins+1):
+            for iy in builtins.range(1,ybins+1):
+                diff = hData.GetBinContent(ix,iy) - hModel.GetBinContent(ix,iy)
+                if residual == 'pearson':
+                    mu = hModel.GetBinContent(ix,iy) * meanw
+                    val = diff / math.sqrt(mu) if mu > 0 else 0.
+                else:
+                    err = 1 if hData.GetBinError(ix,iy) == 0 else hData.GetBinError(ix,iy)
+                    val = diff / err
                 hDist.Fill(val)
-                hRes.SetBinContent( x,y, val )
-                hRes.SetBinError(x,y,0)
-                #                print(hModel.GetBinContent(x,y), hModel.GetBinError(x,y), hData.GetBinContent(x,y), hData.GetBinError(x,y))
+                hRes.SetBinContent( ix,iy, val )
+                hRes.SetBinError(ix,iy,0)
         hRes.SetMaximum(5)
         hRes.SetMinimum(-5)
 
