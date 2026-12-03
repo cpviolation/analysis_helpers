@@ -88,7 +88,7 @@ ROOT2MPLText("#color[2]{x}")                     # '${x}$' (no mathtext equivale
 Commands with no mathtext equivalent (`#splitline`, `#font`, `#color`, ...) are
 removed and their arguments kept. Before 0.2.1 they made matplotlib fail at draw
 time, and everything was typeset in math mode
-([#29](https://github.com/cpviolation/analysis_helpers/issues/29)). `FitUtils.plotFitAndResidualsMPL` uses them, and you can use them
+([#29](https://github.com/cpviolation/hepbox/issues/29)). `FitUtils.plotFitAndResidualsMPL` uses them, and you can use them
 to reproduce a ROOT plot's styling in matplotlib.
 
 ## Histograms without ROOT

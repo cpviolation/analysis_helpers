@@ -4,7 +4,7 @@ hepbox needs **Python 3.11 or later**. It is not on PyPI yet, so you
 install it from the GitHub repository.
 
 ```bash
-pip install "hepbox @ git+https://github.com/cpviolation/analysis_helpers.git"
+pip install "hepbox @ git+https://github.com/cpviolation/hepbox.git"
 ```
 
 Optional extras:
@@ -18,8 +18,8 @@ Optional extras:
 For development, clone the repository and install it in editable mode:
 
 ```bash
-git clone https://github.com/cpviolation/analysis_helpers.git
-cd analysis_helpers
+git clone https://github.com/cpviolation/hepbox.git
+cd hepbox
 pip install -e ".[test,docs]"
 ```
 

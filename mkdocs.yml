@@ -1,8 +1,8 @@
 site_name: hepbox
 site_description: Utilities for HEP analysis workflows
-site_url: https://cpviolation.github.io/analysis_helpers
-repo_url: https://github.com/cpviolation/analysis_helpers
-repo_name: cpviolation/analysis_helpers
+site_url: https://cpviolation.github.io/hepbox
+repo_url: https://github.com/cpviolation/hepbox
+repo_name: cpviolation/hepbox
 
 theme:
   name: material

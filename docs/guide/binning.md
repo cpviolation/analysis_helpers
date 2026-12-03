@@ -31,7 +31,7 @@ np.bincount(ids)                                   # [2000 2000 2000 2000 2000]
     `adaptive_bin_edges` ends exactly on the data maximum, no event is lost.
     Events outside the edges, and NaN, get ID `-1`. In nested 2D/3D binning the
     same holds for the last bin of every slice. (Before this was fixed in
-    [#34](https://github.com/cpviolation/analysis_helpers/issues/34), the largest
+    [#34](https://github.com/cpviolation/hepbox/issues/34), the largest
     event got `-1`.)
 
 For arbitrary (non-adaptive) edges,

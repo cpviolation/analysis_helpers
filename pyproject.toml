@@ -3,6 +3,7 @@ name = "hepbox"
 version = "0.2.1"
 description = "Helpers for high-energy-physics analyses: data I/O, binning, kinematics, RooFit fits and plotting"
 readme = "README.md"
+authors = [{ name = "Maurizio Martinelli" }]
 requires-python = ">=3.11"
 dependencies = [
     "awkward>=2.0",
@@ -20,6 +21,12 @@ dependencies = [
     "hist>=2.10.1",
     "uncertainties>=3.2.3",
 ]
+
+[project.urls]
+Homepage = "https://github.com/cpviolation/hepbox"
+Documentation = "https://cpviolation.github.io/hepbox"
+Issues = "https://github.com/cpviolation/hepbox/issues"
+Changelog = "https://github.com/cpviolation/hepbox/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = [
