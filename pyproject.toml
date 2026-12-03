@@ -3,8 +3,6 @@ name = "hepbox"
 version = "0.2.1"
 description = "Helpers for high-energy-physics analyses: data I/O, binning, kinematics, RooFit fits and plotting"
 readme = "README.md"
-license = "BSD-3-Clause"
-license-files = ["LICENSE"]
 authors = [{ name = "Maurizio Martinelli" }]
 requires-python = ">=3.11"
 dependencies = [
