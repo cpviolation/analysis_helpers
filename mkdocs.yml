@@ -47,6 +47,20 @@ plugins:
 
 nav:
   - Home: index.md
+  - Getting started:
+    - Installation: installation.md
+    - Conventions: conventions.md
+  - User guide:
+    - guide/index.md
+    - Loading data: guide/data-io.md
+    - Binning: guide/binning.md
+    - Efficiencies and asymmetries: guide/efficiency-asymmetry.md
+    - Optimising a selection: guide/selection.md
+    - Track and vertex kinematics: guide/kinematics.md
+    - Dalitz plots and phase space: guide/phase-space.md
+    - Fitting with RooFit: guide/fitting.md
+    - Plotting: guide/plotting.md
+    - ROOT utilities: guide/root.md
   - Notebooks:
     - notebooks/index.md
     - getting_started: notebooks/getting_started.ipynb
@@ -57,14 +71,20 @@ nav:
   - API Reference:
     - api/index.md
     - asymmetry: api/asymmetry.md
+    - binning: api/binning.md
     - dalitz: api/dalitz.md
-    - phasespace: api/phasespace.md
     - efficiency: api/efficiency.md
     - fit: api/fit.md
+    - io: api/io.md
     - kinematics: api/kinematics.md
+    - phasespace: api/phasespace.md
     - plotting: api/plotting.md
     - root_helpers: api/root_helpers.md
+    - selection_metrics: api/selection_metrics.md
+    - statistics: api/statistics.md
     - utils: api/utils.md
+  - Development: development.md
+  - Changelog: changelog.md
 
 markdown_extensions:
   - admonition
@@ -72,6 +92,9 @@ markdown_extensions:
       generic: true
   - pymdownx.details
   - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - def_list
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
