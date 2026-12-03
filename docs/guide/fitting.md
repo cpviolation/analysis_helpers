@@ -157,12 +157,15 @@ limit, **2** if its value ± `z`·error crosses a limit, **3** if both. A
 parameter at a limit usually means the range is too narrow or the component
 is not needed.
 
-!!! note "`outname` writes a different format"
-    `fitToData(..., outname="fit")` writes a human-readable summary to
-    `fit.res` (`SaveFitResults`). It is meant for reading, and `IsGoodFit` and
-    `resultsToDictionary` cannot parse it. Use `writeToFile` + `AddFitInfo`
-    for files you want to check automatically. Unifying the formats is an open
-    question ([issue #28](https://github.com/cpviolation/hepbox/issues/28)).
+!!! note "Two results-file formats"
+    `fitToData(..., outname="fit")` writes a human-readable table to `fit.res`
+    (`SaveFitResults`). `resultsToDictionary`, `IsGoodFit`,
+    `searchForFitProblems` and `FitAnalyser` read it, and also the
+    `RooArgSet.writeToFile` format followed by `AddFitInfo`; the format is
+    detected automatically. The table has no parameter ranges, so the range
+    checks (parameters near or beyond their limits) are skipped for it. Use
+    `writeToFile` + `AddFitInfo` for files where you want those checks
+    ([issue #28](https://github.com/cpviolation/hepbox/issues/28)).
 
 ## Many fits: `FitAnalyser`
 
