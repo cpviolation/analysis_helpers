@@ -117,3 +117,21 @@ def test_plot_asymmetry2d_empty_bins_weights_and_axis():
     fig0, ax0 = plt.subplots()
     plot_asymmetry2d(a1, a2, ax=ax0, **kwargs)
     plt.close(fig0)
+
+
+def test_create_subplots_does_not_change_global_font_size():
+    import matplotlib.pyplot as plt
+    before = dict(plt.rcParams)
+    fig, axes = create_subplots(16)  # font scale 2: 14 / 2 = 7 points
+    assert plt.rcParams["font.size"] == before["font.size"]
+    assert plt.rcParams["xtick.labelsize"] == before["xtick.labelsize"]
+    assert axes[0].xaxis.get_ticklabels()[0].get_fontsize() == pytest.approx(7.0)
+    assert axes[0].title.get_fontsize() == pytest.approx(7.0)
+    fig.clf()
+    fig, axes = create_subplots(16, scale_fonts=False)
+    assert axes[0].xaxis.get_ticklabels()[0].get_fontsize() != pytest.approx(7.0)
+    fig.clf()
+    # a later figure is not affected
+    fig2, ax2 = plt.subplots()
+    assert ax2.title.get_fontsize() != pytest.approx(7.0)
+    plt.close(fig2)

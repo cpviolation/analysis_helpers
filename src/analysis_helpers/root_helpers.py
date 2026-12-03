@@ -1,4 +1,5 @@
 import os
+import re
 from ._root_import import import_root_with_proxy as _import_root_with_proxy, is_root_available as _is_root_available, require_root as _require_root
 
 r, _HAS_ROOT = _import_root_with_proxy()
@@ -371,8 +372,54 @@ def ROOT2MPLColor(color):
     return '#{:02x}{:02x}{:02x}'.format(*(int(round(255*c)) for c in (color.GetRed(), color.GetGreen(), color.GetBlue())))
 
 
+# ROOT TLatex commands that have a matplotlib mathtext equivalent (``#name`` -> ``\name``)
+_MPL_MATH_COMMANDS = frozenset("""
+    alpha beta gamma delta epsilon varepsilon zeta eta theta iota kappa lambda mu nu xi pi rho
+    sigma tau upsilon phi varphi chi psi omega
+    Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega
+    pm mp times cdot circ bullet ell hbar infty partial nabla perp parallel
+    rightarrow leftarrow leftrightarrow Rightarrow Leftarrow approx neq leq geq
+    sum int prod sqrt frac hat tilde vec dot ddot
+""".split())
+# ROOT text-style commands with a different mathtext name
+_ROOT_TO_MPL_STYLE = {'it': 'mathit', 'bf': 'mathbf', 'rm': 'mathrm', 'bar': 'overline'}
+_ROOT_COMMAND = re.compile(r'#([A-Za-z]+)(\[[^\]]*\])?')
+# a plain word (optionally in brackets/with punctuation) is kept outside math mode
+_PLAIN_WORD = re.compile(r'[\[(]*[A-Za-z]{2,}[\])]*[.,;:!?]*')
+# an identifier with bare underscores (``my_var``): not a subscript, keep as plain text
+_IDENTIFIER = re.compile(r'[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)+[.,;:!?]*')
+
+
+def _root_command_to_mpl(match):
+    name = match.group(1)
+    if name in _ROOT_TO_MPL_STYLE:
+        return '\\' + _ROOT_TO_MPL_STYLE[name]
+    if name in _MPL_MATH_COMMANDS:
+        return '\\' + name
+    return ''  # no mathtext equivalent (#splitline, #font, #color, ...): drop the command
+
+
+def _is_root_math_token(token):
+    """Whether a whitespace-free token contains TLatex/math markup or is formula-like."""
+    if '#' in token or '^' in token or '_{' in token:
+        return True
+    return _PLAIN_WORD.fullmatch(token) is None and _IDENTIFIER.fullmatch(token) is None
+
+
 def ROOT2MPLText(text):
     """A function to convert ROOT text to Matplotlib text
+
+    Only the parts of the text that need it are put in math mode: a string that
+    is a formula (``"#Delta m = m(D^{*+}) - m(D^{0})"``) becomes one ``$...$``
+    block, while plain words around it stay outside (``"B^{0} signal"`` becomes
+    ``"$B^{0}$ signal"``, so the space and the upright font are kept). A bare
+    underscore (``my_var``) is not a subscript; use ``_{...}``.
+
+    Supported TLatex: Greek letters and common symbols (``#Delta``, ``#pm``,
+    ``#rightarrow``, ...), ``^{}``, ``_{}``, ``#it{}``, ``#bf{}``, ``#rm{}``,
+    ``#bar{}``, ``#hat{}``, ``#vec{}``, ``#sqrt{}``, ``#frac{}{}``. Commands
+    without a mathtext equivalent (``#splitline``, ``#font``, ``#color``, ...) are
+    removed and their arguments kept, instead of failing when matplotlib draws.
 
     Args:
         text (str): the text to convert
@@ -381,22 +428,39 @@ def ROOT2MPLText(text):
         str: matplotlib text
     """
     mpl_text = str(text)
-    if '#' not in mpl_text and '^' not in mpl_text and '_' not in mpl_text:
+    if '#' not in mpl_text and '^' not in mpl_text and '_{' not in mpl_text:
         return mpl_text
 
-    # Convert ROOT text-style commands to Matplotlib mathtext-friendly forms.
-    replacements = {
-        '#it{': r'\mathit{',
-        '#bf{': r'\mathbf{',
-        '#rm{': r'\mathrm{',
-        '#bar{': r'\overline{',
-    }
-    for old, new in replacements.items():
-        mpl_text = mpl_text.replace(old, new)
+    out, run, pending_space = [], [], ''
+    for chunk in re.split(r'(\s+)', mpl_text):
+        if chunk == '' :
+            continue
+        if chunk.isspace():
+            pending_space += chunk
+            continue
+        if _is_root_math_token(chunk):
+            # extend the current math run (the whitespace between its tokens stays inside)
+            if run:
+                run.append(pending_space)
+            elif pending_space:
+                out.append(pending_space)
+            run.append(chunk)
+        else:
+            if run:
+                out.append('$' + ''.join(run) + '$')
+                run = []
+            out.append(pending_space + chunk)
+        pending_space = ''
+    if run:
+        out.append('$' + ''.join(run) + '$')
+    if pending_space:
+        out.append(pending_space)
 
-    mpl_text = mpl_text.replace('#', '\\')
-    mpl_text = mpl_text.replace('%', r'\%')
-    return f'${mpl_text}$'
+    def convert_math(m):
+        body = _ROOT_COMMAND.sub(_root_command_to_mpl, m.group(1))
+        return '$' + body.replace('%', r'\%') + '$'
+
+    return re.sub(r'\$(.*?)\$', convert_math, ''.join(out), flags=re.S)
 
 
 # Create and save histograms using uproot

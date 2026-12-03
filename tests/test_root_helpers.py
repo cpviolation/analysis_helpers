@@ -101,3 +101,33 @@ def test_root2mpltext_converts_root_text_styles():
     label = "#it{Signal} #bf{Yield}"
     converted = root_helpers.ROOT2MPLText(label)
     assert converted == "$\\mathit{Signal} \\mathbf{Yield}$"
+
+
+def test_root2mpltext_keeps_plain_words_outside_math():
+    assert root_helpers.ROOT2MPLText("B^{0} signal") == "$B^{0}$ signal"
+    assert root_helpers.ROOT2MPLText("m_{K#pi} [MeV]") == "$m_{K\\pi}$ [MeV]"
+    assert root_helpers.ROOT2MPLText("N_{sig} events in bin") == "$N_{sig}$ events in bin"
+
+
+def test_root2mpltext_bare_underscore_is_not_math():
+    assert root_helpers.ROOT2MPLText("my_var") == "my_var"
+    assert root_helpers.ROOT2MPLText("my_var and #mu") == "my_var and $\\mu$"
+
+
+def test_root2mpltext_strips_unsupported_commands():
+    assert root_helpers.ROOT2MPLText("#color[2]{x}") == "${x}$"
+    assert "splitline" not in root_helpers.ROOT2MPLText("#splitline{a}{b}")
+    assert root_helpers.ROOT2MPLText("#font[42]{N}") == "${N}$"
+
+
+def test_root2mpltext_output_is_parseable_by_matplotlib():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    labels = ["#Delta m [MeV]", "B^{0} signal", "#splitline{a}{b}", "#color[2]{x} #pm #sqrt{2}",
+              "#frac{#alpha}{#beta} events", "#bar{p}#it{p} #rightarrow #mu^{+}#mu^{-}", "50% of #pi^{0}"]
+    fig = plt.figure()
+    for label in labels:
+        fig.text(0.5, 0.5, root_helpers.ROOT2MPLText(label))
+    fig.canvas.draw()  # raises ValueError on an unparseable mathtext string
+    plt.close(fig)
