@@ -45,3 +45,68 @@ jobs:
         with:
           name: coverage-xml
           path: coverage.xml
+
+  test-root:
+    # Same test suite, but in an environment that provides PyROOT (conda-forge),
+    # so the ROOT/RooFit-dependent tests run instead of being skipped. The
+    # package is built here with ROOT found, which also compiles the C++ classes
+    # and the native bindings.
+    name: test (with ROOT)
+    runs-on: ubuntu-latest
+    env:
+      # makes tests/test_root_ci.py fail if ROOT is missing, so this job can
+      # never silently fall back to the no-ROOT code paths
+      ANALYSIS_HELPERS_REQUIRE_ROOT: "1"
+
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up conda environment with ROOT
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: analysis-helpers-root
+          create-args: >-
+            python=3.12
+            root
+            cmake
+            ninja
+            compilers
+            pip
+          condarc: |
+            channels:
+              - conda-forge
+            channel_priority: strict
+          cache-environment: true
+          init-shell: bash
+
+      - name: Show ROOT version
+        run: |
+          root-config --version
+          python -c "import ROOT; print('PyROOT', ROOT.gROOT.GetVersion())"
+
+      - name: Install package and test dependencies
+        run: |
+          export CMAKE_PREFIX_PATH="$CONDA_PREFIX"
+          pip install -e ".[test]"
+
+      - name: Run test suite
+        run: pytest tests --cov=analysis_helpers --cov-report=term-missing --cov-report=xml
+
+      - name: Publish coverage summary
+        run: |
+          echo '## Coverage summary (with ROOT)' >> "$GITHUB_STEP_SUMMARY"
+          echo '' >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          coverage report -m >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml-root
+          path: coverage.xml

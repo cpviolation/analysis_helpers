@@ -50,6 +50,19 @@ alias uv='./scripts/uv-root'
 
 If a notebook loading the `analysis_helpers` environment does not find `ROOT`, try running the `uv-root sync` command and restarting the kernel.
 
+## Running the ROOT-dependent tests
+
+Tests that need PyROOT are skipped when ROOT cannot be imported. To run them:
+
+- **Locally:** the Python used by the virtual environment must match the one
+  ROOT was built against (`root-config --python-version`), e.g.
+  `UV_PROJECT_ENVIRONMENT=.venv-root ./scripts/uv-root sync --python <that version> --extra test`.
+  Then `.venv-root/bin/python -m pytest`.
+- **In CI:** the `test (with ROOT)` job in `.github/workflows/tests.yml` installs
+  ROOT from conda-forge and runs the whole suite. It sets
+  `ANALYSIS_HELPERS_REQUIRE_ROOT=1`, so a missing ROOT makes the job fail
+  (`tests/test_root_ci.py`) instead of silently skipping the ROOT tests.
+
 ## scikit-build-core note
 
 If editable builds fail with an error similar to:
