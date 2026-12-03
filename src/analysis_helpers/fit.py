@@ -49,8 +49,10 @@ class FitUtils:
         - GetWorkspaceFromFile(ws_name, file_name)
     """
     def __init__( self, _name='FitUtils' ):
-        """
-        Initial call, define what's needed and what's missing
+        """Initialise the utilities.
+
+        Args:
+            _name (str, optional): a name for this instance. Defaults to ``'FitUtils'``.
         """
         self.name = _name
 
@@ -503,6 +505,21 @@ class FitUtils:
     # Get Integrals and number of events
     def getIntegralsAndEventsBis(self, data, model, xmin, xmax, varName, pdfNames = [{'name': '', 'nevName': ''}]):
 
+        """Get integrals and event yields in the full range and in a signal region, for any number of pdfs.
+
+        Args:
+            data (RooAbsData): the dataset (provides the total number of events).
+            model (RooAbsPdf): the full model.
+            xmin (float): lower edge of the signal region.
+            xmax (float): upper edge of the signal region.
+            varName (str): name of the observable.
+            pdfNames (list, optional): list of ``{'name': pdf name, 'nevName': yield variable name}``
+                dictionaries, one per component.
+
+        Returns:
+            dict: ``{'Integrals': ..., 'Nevs': ...}``, each keyed by component name and ``'total'``,
+            with ``'Full'`` and ``'Signal'`` entries (``{'val', 'err'}`` for the yields).
+        """
         pdfs, nevVars = {}, {}
         for pdf in pdfNames:
           # get signal and background distributions:
@@ -1793,7 +1810,16 @@ class FitUtils:
     def safe_read_roofit_vars(self, ws, primary_file, fallback_file=None):
         """Try loading RooFit variables from one or two candidate files.
 
-        Returns the file path used on success, otherwise None.
+        If ``RooArgSet.readFromFile`` fails, fall back to parsing the file in python
+        (see :meth:`resultsToDictionary`), which may be less robust to format changes.
+
+        Args:
+            ws (RooWorkspace): the workspace whose variables are updated.
+            primary_file (str): the first file to try.
+            fallback_file (str, optional): a second file to try if the first is missing or unreadable.
+
+        Returns:
+            str | None: the file path used on success, otherwise None.
         """
         candidates = [primary_file]
         if fallback_file is not None and fallback_file != primary_file:

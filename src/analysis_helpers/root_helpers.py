@@ -249,7 +249,11 @@ def Canvas(name='c1', width=600, height=600, title=''):
     return {'canvas': canvas, 'extra':[]}
 
 def SaveCansAsPdf(pdfName, cans):
-    """Save a list of TCanvas objects into a single PDF file
+    """Save a list of TCanvas objects into a single PDF file.
+
+    Args:
+        pdfName (str): the output file name, with or without the ``.pdf`` suffix.
+        cans (list): the ``ROOT.TCanvas`` objects to save, one per page.
     """
     require_root()
     # formerly known as SavePdf

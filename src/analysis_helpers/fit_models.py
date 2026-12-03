@@ -58,8 +58,10 @@ class FitModels:
         class: An object to control the functions
     """
     def __init__(self, _name='FitModels'):
-        """
-        Initial call, define what's needed and what's missing
+        """Initialise the model builder.
+
+        Args:
+            _name (str, optional): a name for this instance. Defaults to ``'FitModels'``.
         """
         self.name = _name
         return

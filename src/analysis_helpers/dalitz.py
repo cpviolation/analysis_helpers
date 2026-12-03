@@ -2,17 +2,19 @@ import math
 import numpy as np
 
 def cos_helicity_angle_dalitz(m2ab, m2bc, md, ma, mb, mc):
-    """Calculate cosine of helicity angle for a set of two Dalitz plot variables
+    """Calculate the cosine of the helicity angle for a set of two Dalitz plot variables.
 
-    :param m2ab: 1st Dalitz plot variable (squared invariant mass of the AB combination)
-    :param m2bc: 2nd Dalitz plot variable (squared invariant mass of the BC combination)
-    :param md: Mass of the decaying particle D
-    :param ma: Mass of the decay product A
-    :param mb: Mass of the decay product B
-    :param mc: Mass of the decay product C
-    :returns: Cosine of the helicity angle of the AB combination
-              (of the angle between AB direction in D rest frame
-               and A direction in AB rest frame).
+    Args:
+        m2ab: 1st Dalitz plot variable (squared invariant mass of the AB combination).
+        m2bc: 2nd Dalitz plot variable (squared invariant mass of the BC combination).
+        md: Mass of the decaying particle D.
+        ma: Mass of the decay product A.
+        mb: Mass of the decay product B.
+        mc: Mass of the decay product C.
+
+    Returns:
+        Cosine of the helicity angle of the AB combination (the angle between the
+        AB direction in the D rest frame and the A direction in the AB rest frame).
     """
     md2 = md ** 2
     ma2 = ma ** 2
@@ -30,52 +32,67 @@ def cos_helicity_angle_dalitz(m2ab, m2bc, md, ma, mb, mc):
 
 
 def two_body_momentum_squared(md, ma, mb):
-    """Squared momentum of two-body decay products D->AB in the D rest frame
+    """Squared momentum of the two-body decay products D->AB in the D rest frame.
 
-    :param md:
-    :param ma:
-    :param mb:
+    Args:
+        md: Mass of the decaying particle D.
+        ma: Mass of the decay product A.
+        mb: Mass of the decay product B.
 
+    Returns:
+        The squared momentum of A (equal to that of B) in the D rest frame.
     """
     return (md ** 2 - (ma + mb) ** 2) * (md ** 2 - (ma - mb) ** 2) / (4 * md ** 2)
 
 
 def two_body_momentum(md, ma, mb):
-    """Momentum of two-body decay products D->AB in the D rest frame
+    """Momentum of the two-body decay products D->AB in the D rest frame.
 
-    :param md:
-    :param ma:
-    :param mb:
+    Args:
+        md: Mass of the decaying particle D.
+        ma: Mass of the decay product A.
+        mb: Mass of the decay product B.
 
+    Returns:
+        The momentum of A (equal to that of B) in the D rest frame.
     """
     return np.sqrt(two_body_momentum_squared(md, ma, mb))
 
 
 def vector(x, y, z):
-    """
-    Make a 3-vector from components. Components are stacked along the last index.
+    """Make a 3-vector from components. Components are stacked along the last index.
 
-    :param x: x-component of the vector
-    :param y: y-component of the vector
-    :param z: z-component of the vector
-    :returns: 3-vector
+    Args:
+        x: x-component of the vector.
+        y: y-component of the vector.
+        z: z-component of the vector.
+
+    Returns:
+        The 3-vector.
     """
     return np.stack([x, y, z], axis=-1)
 
 
 def lorentz_vector(space, time):
-    """
-    Make a Lorentz vector from spatial and time components
+    """Make a Lorentz vector from spatial and time components.
 
-    :param space: 3-vector of spatial components
-    :param time: time component
-    :returns: Lorentz vector
+    Args:
+        space: 3-vector of spatial components.
+        time: Time component.
 
+    Returns:
+        The Lorentz vector (spatial components first, time last).
     """
     return np.concatenate([space, np.stack([time], axis=-1)], axis=-1)
 
 
 class DalitzKinematics:
+    """Kinematics of a three-body decay D->ABC, as used in Dalitz plot analyses.
+
+    Args:
+        mother_mass (float): the mass of the mother particle.
+        daughters_masses (list): the masses of the three daughter particles.
+    """
     def __init__(self, mother_mass, daughters_masses):
         """A class to calculate the kinematics of a decay
 
