@@ -1,0 +1,71 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.2.0] - 2026-12-03
+
+This release is the result of a full review of the package. The API is
+backward compatible (nothing was removed or renamed; aliases were added), but a
+few results change because they were wrong before. See **Behaviour changes**.
+
+### Behaviour changes
+
+Check these if you rely on previous outputs.
+
+- **Sideband scale factor** (#8): with several sidebands, the scale factor now uses the
+  summed sideband widths. Significance/purity values from `calculate_significance_and_purity*`
+  change accordingly.
+- **`opening_angle`** (#11): computed from the full 3-vectors. Identical for vectors in the
+  same z hemisphere; now correct for opposite hemispheres and `Pz == 0`.
+- **`get_bin_id_2d`** (#15): an out-of-range y in nested binning returns `-1` instead of
+  aliasing the previous x bin.
+- **Plotting return values** (#16): plot functions always return `(fig, ax)`, also when `ax`
+  is passed (before, some returned `(Axes, Axes)` or `(None, Axes)`).
+  `plot_efficiency` now draws `bins` points instead of `bins - 1`.
+  `plot_double_hist` and `plot_removed` honour a given `ax`.
+- **Fit results parsing** (#18): `decodeResLine` no longer treats any `C` after the first `=`
+  (e.g. in a unit like `[Counts]`) as the constant flag, and `testVariable` flags the lower
+  asymmetric-error bound. `IsGoodFit` returns `False` instead of raising `KeyError`.
+- **Fits** (#22): `fitToDataAlt`/`Fit` no longer pass `Extended(False)` by default (it gave
+  nonsense errors on extended pdfs); `Fit` uses `createNLL`/`createChi2` (RooNLLVar/RooChi2Var
+  no longer exist in recent ROOT); weighted datasets emit a `RuntimeWarning` about `SumW2Error`.
+- **Warnings instead of silence** (#12, #17): unreadable files, unknown branches, missing or
+  empty trees in `io` now emit specific `RuntimeWarning`s (an empty frame is still returned).
+
+### Fixed
+
+- Crashes: `UnboundLocalError` in `calculate_significance_and_puritySW`, `np.concat` in
+  `dalitz.lorentz_vector`, a stray `range=range`, bare `except:` clauses (#7).
+- Zero-division and rounding edge cases in efficiency, asymmetry, `dira`, `doca`,
+  `opening_angle`, plotting of NaN bins (#9).
+- `io`: `get_concat_df(library='pd')` `NameError`; `branches=` failing on current uproot;
+  parallel loading is bounded and ordered; `reduce_data_files` messages and types (#17).
+- `root_helpers`: `SaveCansAsPdf` with a single canvas, `DefineTree` `'C'`/`'O'` types,
+  `TTree2Array` leaf validation and implicit-MT restore, `load_np_histograms_uproot` without
+  ROOT, importing ROOT when it is installed but broken (#21).
+- `fit`: `CombineDatasets` rewritten (it raised `TypeError`), null-proxy handling in
+  `GetObservable`/`GetWorkspaceFromFile`/`PlotResiduals2D`, `RooMsgService` reset in
+  `Sweights` (#22).
+- Packaging: the native bindings were silently unavailable because the ROOT classes library and
+  dictionary files were not installed; they now are (#20).
+
+### Added
+
+- Optional `rng` argument on the phase-space samplers; `run_command` accepts an argument list;
+  `temporary_file_name()` context manager; snake_case aliases for `DalitzKinematics` methods (#12).
+- `numpy` and other missing dependencies declared (#1, #2, #6); `test` extra.
+- CI job running the suite with ROOT, with a guard against silently skipped tests (#19).
+- Extensive tests (binning, statistics, selection metrics, property tests, io, plotting,
+  fit parsing, ROOT-dependent code) (#13 and others).
+
+### Changed
+
+- `import analysis_helpers` no longer imports ROOT, pandas, uproot or matplotlib (#23).
+- `fit.py` and `plotting.py` split into `fit_models`/`fit_analysis` and
+  `plotting_basic`/`plotting_hep`; the old modules re-export every name (#24, #25).
+- Docstrings unified on Google style (#26).
+
+## [0.1.0]
+
+Initial version.
