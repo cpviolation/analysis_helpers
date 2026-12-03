@@ -13,6 +13,17 @@ option(ANALYSIS_HELPERS_BUILD_ROOT_CLASSES "Build ROOT-based C++ classes" ON)
 
 set(ANALYSIS_HELPERS_HAS_ROOT OFF)
 
+# Where the compiled pieces end up inside the Python package, and how they find
+# each other and ROOT once installed (wheel or `pip install .`).
+set(AH_PY_INSTALL_DIR analysis_helpers/_cpp)
+if(APPLE)
+  set(AH_ORIGIN_RPATH "@loader_path")
+else()
+  set(AH_ORIGIN_RPATH "$ORIGIN")
+endif()
+# keep ROOT's library directory in the RPATH of the installed libraries
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
+
 # Keep the layout explicit so we can incrementally add targets.
 set(AH_CPP_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cpp/include")
 set(AH_CPP_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cpp/src")
@@ -36,10 +47,13 @@ if(ANALYSIS_HELPERS_BUILD_ROOT_CLASSES)
 
     set(AH_ROOT_LINKDEF ${AH_CPP_INCLUDE_DIR}/LinkDef.h)
 
+    # MODULE makes the dictionary files lib<module>_rdict.pcm / lib<module>.rootmap
+    # match the library name, which is what ROOT looks for next to the library.
     ROOT_GENERATE_DICTIONARY(
       G__analysis_helpers_root
       ${AH_ROOT_DICT_HEADERS}
       LINKDEF ${AH_ROOT_LINKDEF}
+      MODULE analysis_helpers_root_classes
     )
 
     add_library(analysis_helpers_root_classes SHARED
@@ -52,6 +66,17 @@ if(ANALYSIS_HELPERS_BUILD_ROOT_CLASSES)
       PUBLIC
         ${AH_CPP_INCLUDE_DIR}
     )
+
+    set_target_properties(analysis_helpers_root_classes PROPERTIES
+      INSTALL_RPATH "${AH_ORIGIN_RPATH}"
+    )
+    # library + ROOT dictionary files (ROOT needs them next to the library)
+    install(TARGETS analysis_helpers_root_classes
+            LIBRARY DESTINATION ${AH_PY_INSTALL_DIR})
+    install(FILES
+      ${CMAKE_CURRENT_BINARY_DIR}/libanalysis_helpers_root_classes_rdict.pcm
+      ${CMAKE_CURRENT_BINARY_DIR}/libanalysis_helpers_root_classes.rootmap
+      DESTINATION ${AH_PY_INSTALL_DIR})
 
     target_link_libraries(analysis_helpers_root_classes
       PUBLIC
@@ -108,7 +133,9 @@ if(ANALYSIS_HELPERS_BUILD_PYTHON_BINDINGS)
         analysis_helpers_root_classes
     )
 
-    install(TARGETS _core LIBRARY DESTINATION analysis_helpers/_cpp)
+    # _core finds libanalysis_helpers_root_classes in its own directory
+    set_target_properties(_core PROPERTIES INSTALL_RPATH "${AH_ORIGIN_RPATH}")
+    install(TARGETS _core LIBRARY DESTINATION ${AH_PY_INSTALL_DIR})
 
     add_test(
       NAME python_cpp_binding_smoke
