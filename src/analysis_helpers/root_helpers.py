@@ -92,7 +92,9 @@ def LoadCompiledLibraries(libraries=None):
         return
     require_root()
     for lib in libraries:
-        r.gSystem.Load(lib)
+        # gSystem.Load returns 0 (loaded), 1 (already loaded) or a negative error code
+        if r.gSystem.Load(lib) < 0:
+            raise OSError(f"Could not load the compiled library {lib}")
     return
 
 
@@ -110,16 +112,30 @@ def DefineTree(variables, name='tree', title= 'a tree for my variable'):
         variables (dict): a dictionary with variable names and their respective type.
         name (str, optional): the name of the ROOT TTree object. Defaults to 'tree'.
         title (str, optional): the title of the ROOT TTree objects. Defaults to 'a tree for my variable'.
+
+    Returns:
+        dict: ``{'tree': ROOT.TTree, 'vars': {name: array.array}}``. The arrays in
+        ``vars`` are the memory buffers the branches point to: keep the returned
+        dictionary (or at least ``vars``) alive for as long as the tree is filled,
+        and set values through them (``vars['x'][0] = ...``).
     """    
     require_root()
     t = r.TTree(name,title)
     t.SetDirectory(0)
     Vars = {}
+    leaflist = {}
     for vname, vtype in variables.items():
-        Vars.update( { vname : array( ROOT2ArrayTypes[vtype],[0]) } )
+        if vtype == 'C':
+            # a character string: a 'c' typecode does not exist in Python 3
+            Vars.update( { vname : array('b', [0] * 256) } )
+        else:
+            Vars.update( { vname : array( ROOT2ArrayTypes[vtype],[0]) } )
+        leaflist[vname] = vtype
     for var,args in Vars.items():
         print(var,args,args[0],type(args[0]).__name__,args.typecode)
-        t.Branch(var, args, '%s/%s' % (var, Array2ROOTTypes[args.typecode]) )
+        # use the requested ROOT type code: 'O' (Bool_t) and 'I' share the array
+        # typecode 'i', so it cannot be recovered from the array
+        t.Branch(var, args, '%s/%s' % (var, leaflist[var]) )
 #        Vars.update( { vname : array('i' if vtype == 'I' else 'f',[0]) })
 #    for var,args in Vars.items(): t.Branch(var, args, '%s/%s' % (var, 'I' if type(args[0]) == type(0) else 'F'))
     t.Print()
@@ -238,12 +254,19 @@ def SaveCansAsPdf(pdfName, cans):
     require_root()
     # formerly known as SavePdf
     print('Saving',[can.GetName() for can in cans])
-    idx,idxmax = 0, len(cans)-1
-    for can in cans:
-        if idx==0: can.Print(pdfName+".pdf(")
-        elif idx==idxmax: can.Print(pdfName+".pdf)")
-        else: can.Print(pdfName+'.pdf')
-        idx+=1
+    if len(cans) == 0:
+        return
+    # accept both "name" and "name.pdf"
+    path = pdfName if str(pdfName).endswith('.pdf') else str(pdfName)+'.pdf'
+    if len(cans) == 1:
+        # "(" opens a multi-page file and only ")" closes it: a single canvas is a plain print
+        cans[0].Print(path)
+        return
+    idxmax = len(cans)-1
+    for idx, can in enumerate(cans):
+        if idx==0: can.Print(path+"(")
+        elif idx==idxmax: can.Print(path+")")
+        else: can.Print(path)
     return
 
 
@@ -266,7 +289,15 @@ def TTree2Array(tree, leaves=None):
     if not leaves:
         return np.empty((0, 0), dtype=float)
 
+    available = {l.GetName() for l in tree.GetListOfLeaves()}
+    unknown = [leaf for leaf in leaves if leaf not in available]
+    if unknown:
+        raise ValueError(f"Leaves {unknown} not found in tree {tree.GetName()}")
+
+    # implicit multi-threading is process-global: restore the previous state
+    imt_was_enabled = None
     try:
+        imt_was_enabled = r.IsImplicitMTEnabled()
         r.EnableImplicitMT()
         rdf = r.RDataFrame(tree)
         d = rdf.AsNumpy(columns=leaves)
@@ -285,6 +316,9 @@ def TTree2Array(tree, leaves=None):
         if not rows:
             return np.empty((0, len(leaves)), dtype=float)
         return np.asarray(rows)
+    finally:
+        if imt_was_enabled is False:
+            r.DisableImplicitMT()
 
 
 def ROOT2MPLLineStyle(lineStyle):
@@ -323,9 +357,14 @@ def ROOT2MPLColor(color):
         str: matplotlib color name
     """    
     require_root()
-    mpl_color_name = color.GetName().lower()[1:]
-    mpl_color_name = 'tab:{}'.format(mpl_color_name) if mpl_color_name in ['blue','orange','green','red','purple','brown','pink','gray','olive','cyan'] else 'tab:blue'
-    return mpl_color_name
+    name = color.GetName().lower()
+    # ROOT constants are named kBlue, kRed, ...
+    if name.startswith('k'):
+        name = name[1:]
+    if name in ['blue','orange','green','red','purple','brown','pink','gray','olive','cyan']:
+        return 'tab:{}'.format(name)
+    # any other colour: use its actual RGB value instead of silently returning blue
+    return '#{:02x}{:02x}{:02x}'.format(*(int(round(255*c)) for c in (color.GetRed(), color.GetGreen(), color.GetBlue())))
 
 
 def ROOT2MPLText(text):
@@ -380,10 +419,12 @@ def load_np_histograms_uproot(filename):
     Returns:
         dict: A dictionary of histograms.
     """
-    require_root()
+    # only uproot is needed: no ROOT required
     histograms = {}
     with uproot.open(filename) as f:
         for key in f.keys(cycle=None):
-            hist = f[key]
-            histograms[key] = hist.to_numpy()  # Returns (values, edges)
+            # skip trees, strings, ... that have no numpy representation
+            if not f.classname_of(key).startswith(('TH1', 'TH2', 'TH3', 'TProfile')):
+                continue
+            histograms[key] = f[key].to_numpy()  # Returns (values, edges)
     return histograms
