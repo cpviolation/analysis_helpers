@@ -3,7 +3,10 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-03
+
+This release fixes the open issues of the 0.2.0 review. Most entries below change numbers or
+plots, so read **Behaviour changes** if you rely on previous outputs. No API was removed.
 
 ### Behaviour changes
 
@@ -17,7 +20,6 @@ All notable changes to this project are documented here. The format follows
   includes the signal-background yield correlation in the total-yield, significance and
   purity uncertainties (default: uncorrelated, as before). `getIntegralsAndEvents`
   returns the correlation used as `['Total']['correlation']`.
-
 - **Upper edge of the last bin is now included everywhere** (#34): `get_bin_id`,
   `get_bin_from_edges`, `get_bin_id_2d` and `get_bin_id_3d` (nested and independent) treat
   the last bin of every axis, and of every nested slice, as closed, like `np.histogram`.
@@ -25,7 +27,6 @@ All notable changes to this project are documented here. The format follows
   depended on the axis), so the largest event of data binned with `adaptive_bin_edges*`
   was silently dropped. Only events exactly on a last upper edge change (from `-1` to the
   last bin). NaN still gives `-1` (before it gave the invalid ID `n_bins`).
-
 - **`create_subplots` no longer changes the global font size** (#32): it used to update
   `rcParams['font.size']` and never restore it, so every later figure in the session was
   shrunk. The reduced size (for more than 4 plots) is now applied to the created figure only.
@@ -37,7 +38,6 @@ All notable changes to this project are documented here. The format follows
   subscript (use `_{...}`). ROOT-only commands without a mathtext equivalent (`#splitline`,
   `#font`, `#color`, ...) are removed, keeping their arguments, instead of raising a
   matplotlib parse error at draw time.
-
 - **`FitUtils.PlotResiduals2D` model and options** (#31): the model histogram is now scaled to the
   expected yield (`expectedEvents` of an extended pdf, otherwise the data in the window) instead of
   `numEntries`, so weighted data are no longer offset (the residuals of data with weight 2 were
@@ -50,6 +50,18 @@ All notable changes to this project are documented here. The format follows
 
 - `adaptive_bin_edges_3d` raised `TypeError` when `bins` was given without
   `target_events_per_3d_bin`; it now works, and raises `ValueError` if neither is given.
+- `DalitzPhaseSpace.final_state_momenta` crashed (`np.zeros` called with an array as shape) (#35).
+- `adaptive_bin_edges_3d`: the fallback to `strategy='equal'` when an axis has zero spread
+  passed its arguments in the wrong order and kept the original strategy (#35).
+- `adaptive_bin_edges_3d` docstring now states that it returns `{'bin_edges', 'info'}` (#35).
+
+### Added
+
+- Documentation: installation, conventions, a nine-page user guide and a development page;
+  the API reference now covers `plotting_basic`/`plotting_hep`, `FitModels`/`FitAnalyser` and
+  `selection_metrics` (#36).
+- `create_subplots(scale_fonts=...)`; `getSignificance(definition=...)`; `fit_result=` for the
+  yield-based fit helpers; `PlotResiduals2D(residual=, oversample=, range=)` (see above).
 
 ## [0.2.0] - 2026-12-03
 
