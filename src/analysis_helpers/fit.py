@@ -2,6 +2,7 @@ from ._root_import import import_root_with_proxy
 r, _HAS_ROOT = import_root_with_proxy()
 import math
 import re
+import warnings
 import os
 import numpy as np
 import pandas as pd
@@ -1866,27 +1867,32 @@ class FitUtils:
             where `attributes` is a dictionary containing specific information on the variable (binning/unit/constant)
         """
         if not( '=' in line ): return None
-        ll = line.split('=')
+        # split only on the first '=' (units/comments may contain '=')
+        ll = line.split('=', 1)
         vname = ll[0].replace(' ','')
+        # the part before the '// unit' comment holds value, error, flags and range
+        body = ll[1].split('//', 1)[0]
         # variable range
-        rreg = re.compile(r'L\((.*?)\)')#(r'L\([+-]?([0-9]*[.])?[0-9]+\\s+-\s+[+-]?([0-9]*[.])?[0-9]+\)')
-        rmatch = rreg.search(line)
+        rreg = re.compile(r'L\((.*?)\)')
+        rmatch = rreg.search(body)
         rfnd = rmatch.group() if rmatch is not None else ''
         vrng = [float(x) for x in rfnd.split('L(')[1].split(')')[0].split(' - ')] if rfnd!='' else None
-        attributes: dict[str, Any] = {'constant': 'C' in ll[1]}
+        # the constant flag is a standalone 'C' token (not a 'C' inside a unit or name)
+        attributes: dict[str, Any] = {'constant': re.search(r'(?<!\S)C(?!\S)', body) is not None}
         if '//' in ll[1]: attributes['unit'] = ll[1].split('// ', 1)[1].replace('[','').replace(']','').strip()
-        if not( '+/-' in ll[1] ):
-            lv = ll[1].split(' ')
+        if not( '+/-' in body ):
+            lv = body.split(' ')
             while '' in lv: lv.remove('')
             value = float(lv[0])
             breg = re.compile(r'B\([0-9]*\)')
-            bfnd = breg.search(ll[1])
+            bfnd = breg.search(body)
             if bfnd: attributes['bins'] = int(bfnd.group()[2:-1])
             return {'name': vname, 'val': value, 'attributes': attributes, 'range': vrng}
         else:
-            lv = ll[1].split('+/-')
+            lv = body.split('+/-')
             value = float(lv[0])
-            areg = re.compile(r'\([+-]?([0-9]*[.])?[0-9]+\,\s+[+-]?([0-9]*[.])?[0-9]+\)')
+            num = r'[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?'
+            areg = re.compile(r'\(\s*' + num + r'\s*,\s*' + num + r'\s*\)')
             amatch = areg.search(lv[1])
             afnd = amatch.group() if amatch is not None else ''
             if len(afnd): # asymmetric errors
@@ -1943,8 +1949,15 @@ class FitUtils:
         Returns:
             int: A code indicating the status of the variable
         """        
-        check_boundary = min([abs(vinfo['val']-vinfo['range'][i])/(vinfo['range'][1]-vinfo['range'][0]) for i in range(2)]) < 0.01
-        range_with_error = (vinfo['val'] - z*vinfo['err'], vinfo['val'] + z*vinfo['err'])
+        # nothing to check for variables without error or range (constants, observables)
+        if 'err' not in vinfo or vinfo.get('range') is None:
+            return 0
+        err = vinfo['err']
+        # asymmetric errors are stored as [low (negative), high]
+        err_lo, err_hi = (abs(err[0]), abs(err[1])) if isinstance(err, (list, tuple)) else (abs(err), abs(err))
+        width = vinfo['range'][1]-vinfo['range'][0]
+        check_boundary = width > 0 and min([abs(vinfo['val']-vinfo['range'][i])/width for i in range(2)]) < 0.01
+        range_with_error = (vinfo['val'] - z*err_lo, vinfo['val'] + z*err_hi)
         check_range = range_with_error[0] < vinfo['range'][0] or range_with_error[1] > vinfo['range'][1]
         code = check_boundary*1 + check_range*2
         if verbose:
@@ -1968,7 +1981,7 @@ class FitUtils:
         """
         if not ('err' in vinfo.keys()) or not ('range' in vinfo.keys()) or vinfo['range'] is None: return ''
         if type(vinfo['err'])==list:
-            if vinfo['val']-3.*vinfo['err'][0] < vinfo['range'][0] or vinfo['val']+3.*vinfo['err'][1] > vinfo['range'][1]:
+            if vinfo['val']-3.*abs(vinfo['err'][0]) < vinfo['range'][0] or vinfo['val']+3.*abs(vinfo['err'][1]) > vinfo['range'][1]:
                 msg = f"{vinfo['name']} may go outside ranges ({vinfo['val']}+-({vinfo['err'][0]},{vinfo['err'][1]}) [{vinfo['range'][0]},{vinfo['range'][1]}])\n"
                 if verbose: print(msg)
                 return msg
@@ -2009,12 +2022,15 @@ class FitUtils:
         """
         if not os.path.exists(resfile): return False
         dd = self.resultsToDictionary(resfile)
-        is_good = (dd['status']['FitStatus']=='0') and (dd['status']['CovQuality']=='3')
+        fit_status = dd['status'].get('FitStatus')
+        cov_quality = dd['status'].get('CovQuality')
+        # a file without fit information cannot be confirmed as a good fit
+        is_good = (fit_status=='0') and (cov_quality=='3')
         if not is_good and verbose:
-            if dd['status']['FitStatus']!='0':
-                print('FitStatus is',dd['status']['FitStatus'])
-            if dd['status']['CovQuality']!='3':
-                print('CovQuality is',dd['status']['CovQuality'])
+            if fit_status!='0':
+                print('FitStatus is',fit_status)
+            if cov_quality!='3':
+                print('CovQuality is',cov_quality)
         return is_good
 
     def searchForFitProblems(self,resfile,verbose=False):
@@ -2366,6 +2382,12 @@ class FitAnalyser:
         df = pd.DataFrame(records)
         return df
     
+    def _value_columns(self):
+        """Columns holding fitted values: neither the file path nor the ``<name>_err`` columns."""
+        cols = set(self.df.columns)
+        return [c for c in self.df.columns
+                if c != 'file_path' and not (c.endswith('_err') and c[:-4] in cols)]
+
     def identify_outliers(self, variable, threshold=5):
         """Identify outliers in a given variable based on a threshold.
 
@@ -2380,6 +2402,12 @@ class FitAnalyser:
             raise ValueError(f'Variable {variable} not found in DataFrame columns')
         mean = self.df[variable].mean()
         std = self.df[variable].std()
+        n = self.df[variable].count()
+        # with the sample standard deviation |z| <= (n-1)/sqrt(n)
+        if n > 1 and (n - 1) / np.sqrt(n) <= threshold:
+            warnings.warn(
+                f'With {n} fits no point can exceed a z-score of {threshold}; '
+                'no outlier can be identified', RuntimeWarning)
         z_scores = (self.df[variable] - mean) / std
         outliers = self.df[abs(z_scores) > threshold]
         return outliers
@@ -2388,13 +2416,12 @@ class FitAnalyser:
         """Print file paths of fits that contain outliers.
         """
         outlier_files = {}
-        for column in self.df.columns:
-            if column != 'file_path' and '_err' not in column:
-                outliers = self.identify_outliers(column)
-                for _, row in outliers.iterrows():
-                    if row['file_path'] not in outlier_files:
-                        outlier_files[row['file_path']] = {}
-                    outlier_files[row['file_path']][column] = row[column]
+        for column in self._value_columns():
+            outliers = self.identify_outliers(column)
+            for _, row in outliers.iterrows():
+                if row['file_path'] not in outlier_files:
+                    outlier_files[row['file_path']] = {}
+                outlier_files[row['file_path']][column] = row[column]
         print("Files with outliers:")
         for file_path, value in outlier_files.items():
             print(f"{file_path}: {value}")
@@ -2448,8 +2475,7 @@ class FitAnalyser:
             tuple: (fig, axes) matplotlib figure and axes objects.
         """
         
-        variables_to_plot = [column for column in self.df.columns if '_err' not in column]
-        variables_to_plot.remove('file_path')
+        variables_to_plot = self._value_columns()
         if selected_vars is not None:
             variables_to_plot = [var for var in selected_vars if var in variables_to_plot]
         
