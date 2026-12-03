@@ -5,14 +5,17 @@ import numpy as np
 from analysis_helpers import root_helpers
 
 
-def test_ttree2array_handles_in_memory_tree():
+def test_ttree2array_reads_tree_defined_with_definetree():
     if not root_helpers.is_root_available():
         pytest.skip("PyROOT not available")
 
-    tree = root_helpers.DefineTree({"w_nsig": "F", "w_nbkg": "F"}, "ntp_sweights", "tree with s-weights")['tree']
+    # values go through the buffers returned in "vars" (the branches point to them);
+    # assigning attributes on the tree does not write into them
+    defined = root_helpers.DefineTree({"w_nsig": "F", "w_nbkg": "F"}, "ntp_sweights", "tree with s-weights")
+    tree, buffers = defined['tree'], defined['vars']
     for val1, val2 in [(0.5, 1.5), (1.25, -0.25)]:
-        tree.w_nsig = val1
-        tree.w_nbkg = val2
+        buffers['w_nsig'][0] = val1
+        buffers['w_nbkg'][0] = val2
         tree.Fill()
 
     arr = root_helpers.TTree2Array(tree)
