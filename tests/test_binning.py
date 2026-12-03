@@ -173,3 +173,14 @@ def test_adaptive_bin_edges_3d_requires_bins_or_target():
     xyz = np.random.default_rng(3).uniform(size=(100, 3))
     with pytest.raises(ValueError):
         adaptive_bin_edges_3d(xyz)
+
+
+def test_adaptive_bin_edges_3d_zero_std_falls_back_to_equal():
+    import numpy as np
+    from analysis_helpers.binning import adaptive_bin_edges_3d, get_bin_id_3d
+    rng = np.random.default_rng(0)
+    xyz = np.column_stack([rng.normal(size=2000), rng.normal(size=2000), np.ones(2000)])
+    res = adaptive_bin_edges_3d(xyz, target_events_per_3d_bin=100, strategy="proportional")
+    assert res["info"]["strategy"] == "equal"
+    assert set(res) == {"bin_edges", "info"}
+    get_bin_id_3d(xyz, res["bin_edges"])
