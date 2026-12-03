@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Behaviour changes
+
+- **Upper edge of the last bin is now included everywhere** (#34): `get_bin_id`,
+  `get_bin_from_edges`, `get_bin_id_2d` and `get_bin_id_3d` (nested and independent) treat
+  the last bin of every axis, and of every nested slice, as closed, like `np.histogram`.
+  Before, an event exactly on the last upper edge got `-1` (and in nested mode this
+  depended on the axis), so the largest event of data binned with `adaptive_bin_edges*`
+  was silently dropped. Only events exactly on a last upper edge change (from `-1` to the
+  last bin). NaN still gives `-1` (before it gave the invalid ID `n_bins`).
+
+### Fixed
+
+- `adaptive_bin_edges_3d` raised `TypeError` when `bins` was given without
+  `target_events_per_3d_bin`; it now works, and raises `ValueError` if neither is given.
+
 ## [0.2.0] - 2026-12-03
 
 This release is the result of a full review of the package. The API is

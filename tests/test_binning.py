@@ -71,7 +71,7 @@ def test_adaptive_bin_edges_2d_independent_and_nested_structure():
 def test_get_bin_id_assigns_inside_and_flags_outside():
     edges = [0.0, 1.0, 2.0, 3.0]
     ids = get_bin_id(np.array([-0.5, 0.0, 0.99, 1.0, 2.5, 3.0, 4.0]), edges)
-    assert ids.tolist() == [-1, 0, 0, 1, 2, -1, -1]
+    assert ids.tolist() == [-1, 0, 0, 1, 2, 2, -1]  # upper edge of the last bin is included
 
 
 def test_get_bin_from_edges_matches_get_bin_id():
@@ -110,3 +110,66 @@ def test_get_bin_id_2d_nested_y_outside_range_is_minus_one():
 def test_get_bin_id_2d_validates_shape():
     with pytest.raises(ValueError):
         get_bin_id_2d(np.zeros((4, 3)), {0: [0, 1], 1: [0, 1]}, independent=True)
+
+
+# --- upper-edge convention: the last bin of every axis / nested level is closed ---
+from analysis_helpers.binning import adaptive_bin_edges_3d, get_bin_id_3d
+
+
+def test_get_bin_id_upper_edge_and_nan():
+    edges = [0.0, 1.0, 2.0]
+    x = np.array([1.0, 2.0, 2.0000001, -1e-9, np.nan])
+    assert get_bin_id(x, edges).tolist() == [1, 1, -1, -1, -1]
+    assert get_bin_from_edges(x, edges).tolist() == [1, 1, -1, -1, -1]
+
+
+def test_get_bin_id_matches_np_histogram_counts():
+    rng = np.random.default_rng(0)
+    data = rng.integers(0, 6, 5000).astype(float)  # discrete: many events on edges
+    edges = np.array([0.0, 2.0, 4.0, 5.0])
+    ids = get_bin_id(data, edges)
+    counts = np.bincount(ids[ids >= 0], minlength=3)
+    assert counts.tolist() == np.histogram(data, bins=edges)[0].tolist()
+
+
+def test_get_bin_id_2d_independent_upper_edges():
+    b = {0: [0.0, 1.0, 2.0], 1: [0.0, 1.0, 2.0, 3.0]}
+    pts = np.array([[2.0, 1.0], [1.0, 3.0], [2.0, 3.0], [2.1, 1.0], [1.0, 3.1]])
+    assert get_bin_id_2d(pts, b, independent=True).tolist() == [4, 5, 5, -1, -1]
+
+
+def test_get_bin_id_2d_nested_upper_edges():
+    b = {0: [0.0, 1.0, 2.0], 1: {0: [0.0, 1.0, 2.0], 1: [0.0, 5.0, 6.0]}}
+    pts = np.array([[2.0, 1.0],   # x last edge (closed) -> slice 1, y=1 in [0, 5) -> id 2
+                    [1.0, 5.0],   # interior x edge -> slice 1; interior y edge -> upper bin -> id 3
+                    [1.0, 6.0],   # y last edge of slice 1 (closed) -> id 3
+                    [0.5, 2.0],   # y last edge of slice 0 (closed) -> id 1
+                    [0.5, 2.1], [2.1, 1.0]])  # outside -> -1
+    assert get_bin_id_2d(pts, b).tolist() == [2, 3, 3, 1, -1, -1]
+
+
+def test_get_bin_id_3d_upper_edges_both_modes():
+    rng = np.random.default_rng(1)
+    xyz = rng.uniform(size=(4000, 3))
+    for independent in (False, True):
+        res = adaptive_bin_edges_3d(xyz, bins=(3, 3, 3), independent=independent)
+        ids = get_bin_id_3d(xyz, res["bin_edges"], independent=independent)
+        # adaptive edges end at the data maximum: no event may be dropped
+        assert (ids >= 0).all(), independent
+        assert ids.max() == 26
+
+
+def test_adaptive_edges_do_not_drop_events_in_any_dimension():
+    rng = np.random.default_rng(2)
+    xy = rng.exponential(size=(3000, 2))
+    for independent in (False, True):
+        b = adaptive_bin_edges_2d(xy, bins=(4, 3), independent=independent)
+        assert (get_bin_id_2d(xy, b, independent=independent) >= 0).all()
+    e = adaptive_bin_edges(xy[:, 0], bins=5)
+    assert (get_bin_id(xy[:, 0], e) >= 0).all()
+
+
+def test_adaptive_bin_edges_3d_requires_bins_or_target():
+    xyz = np.random.default_rng(3).uniform(size=(100, 3))
+    with pytest.raises(ValueError):
+        adaptive_bin_edges_3d(xyz)

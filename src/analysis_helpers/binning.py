@@ -139,7 +139,10 @@ def adaptive_bin_edges_3d(a, bins=None, bins_range=None, weights=None,
         raise ValueError("Total signal (sweights) in the specified range is <= 0.")
     if target_events_per_3d_bin is not None and target_events_per_3d_bin <= 0:
         raise ValueError("target_events_per_3d_bin must be positive.")
-    n_total_bins_target = total_yield_in_range / target_events_per_3d_bin
+    if bins is None and target_events_per_3d_bin is None:
+        raise ValueError("Give either bins or target_events_per_3d_bin.")
+    n_total_bins_target = (total_yield_in_range / target_events_per_3d_bin
+                           if target_events_per_3d_bin is not None else None)
 
     # 3. Apply the strategy to find n_bins_x, n_bins_y, n_bins_z
     if bins is None:
@@ -293,8 +296,32 @@ def adaptive_bin_edges_3d(a, bins=None, bins_range=None, weights=None,
     return results
 
 
+def _bin_index(x, edges):
+    """Bin index of each value of ``x`` for the given edges (-1 if outside).
+
+    Bins are half-open, ``[edges[k], edges[k+1])``, except the last one, which is
+    closed, ``[edges[-2], edges[-1]]`` (the ``np.histogram`` convention). NaN and
+    values outside the edges give -1.
+    """
+    x = np.asarray(x)
+    edges = np.asarray(edges)
+    ids = np.digitize(x, edges) - 1
+    ids[x == edges[-1]] = len(edges) - 2
+    ids[~((x >= edges[0]) & (x <= edges[-1]))] = -1  # also catches NaN
+    return ids
+
+
+def _closed_last_mask(x, edges, k):
+    """Mask of the values of ``x`` in bin ``k`` of ``edges`` (last bin closed)."""
+    upper = (x <= edges[k + 1]) if k == len(edges) - 2 else (x < edges[k + 1])
+    return (x >= edges[k]) & upper
+
+
 def get_bin_id(a, binning):
     """Get the bin ID for each event in the array a given the binning.
+
+    Bins are half-open, ``[lo, hi)``, except the last one, which also includes its
+    upper edge (as ``np.histogram`` does). Events outside the edges, and NaN, get -1.
 
     Args:
         a (array): array of data to bin.
@@ -302,16 +329,15 @@ def get_bin_id(a, binning):
 
     Returns:
         array: array of bin IDs.
-    """    
-    npa = to_numpy(a)
-    bin_ids = np.digitize(npa, binning) - 1
-    # Set candidates outside the bin edges to -1
-    bin_ids[(npa < binning[0]) | (npa >= binning[-1])] = -1
-    return bin_ids
+    """
+    return _bin_index(to_numpy(a), binning)
 
 
 def get_bin_id_2d(a, binning, independent=False):
     """Get the 2D bin ID for each event in the array a given the binning.
+
+    The last bin of every axis (and of every nested slice) includes its upper edge;
+    see :func:`get_bin_id`. Events outside the edges get -1.
 
     Args:
         a (array): 2D-array of data to bin.
@@ -323,125 +349,92 @@ def get_bin_id_2d(a, binning, independent=False):
 
     Returns:
         array: array of 2D bin IDs.
-    """    
+    """
     npa = to_numpy(a)
     if npa.ndim != 2 or npa.shape[1] != 2:
         raise ValueError("Input data must be a 2D array with shape (N, 2).")
-    bin_ids = np.digitize(npa[:,0], binning[0]) - 1
-    # Set candidates outside the bin edges to -1
-    bin_ids[(npa[:,0] < binning[0][0]) | (npa[:,0] >= binning[0][-1])] = -1
-    bin_ids_2d = np.full_like(bin_ids, -1)
+    bin_ids_2d = np.full(len(npa), -1, dtype=np.intp)
     if independent:
         # independent binning: each axis uses the same bin edges (regular grid)
-        bin_ids_y = np.digitize(npa[:,1], binning[1]) - 1
-        # Set candidates outside the bin edges to -1
-        bin_ids_y[(npa[:,1] < binning[1][0]) | (npa[:,1] >= binning[1][-1])] = -1
-
-        # i (x indices) are already in `bin_ids` (with outside set to -1)
-        i_arr = bin_ids.copy()
-
+        ids_x = _bin_index(npa[:, 0], binning[0])
+        ids_y = _bin_index(npa[:, 1], binning[1])
         nb_y = len(binning[1]) - 1
-
-        # Valid entries are those where both indices are >= 0
-        valid = (i_arr >= 0) & (bin_ids_y >= 0)
-        if np.any(valid):
-            bin_ids_2d[valid] = i_arr[valid] * nb_y + bin_ids_y[valid]
-        # Entries outside any axis remain -1 in bin_ids_2d
+        valid = (ids_x >= 0) & (ids_y >= 0)
+        bin_ids_2d[valid] = ids_x[valid] * nb_y + ids_y[valid]
         return bin_ids_2d
-    for i in range(len(binning[0])-1):
-        mask_x = (npa[:,0] >= binning[0][i]) & (npa[:,0] < binning[0][i+1])
-        if i == len(binning[0])-2:  # Include upper edge in last bin
-            mask_x = (npa[:,0] >= binning[0][i]) & (npa[:,0] <= binning[0][i+1])
+    for i in range(len(binning[0]) - 1):
+        mask_x = _closed_last_mask(npa[:, 0], binning[0], i)
         if np.any(mask_x):
-            bin_ids_y = np.digitize(npa[mask_x,1], binning[1][i]) - 1
-            # Set candidates outside the bin edges to -1
-            bin_ids_y[(npa[mask_x,1] < binning[1][i][0]) | (npa[mask_x,1] >= binning[1][i][-1])] = -1
+            ids_y = _bin_index(npa[mask_x, 1], binning[1][i])
             # events outside the y edges of this x bin stay at -1
             bin_ids_2d[mask_x] = np.where(
-                bin_ids_y >= 0, i*(len(binning[1][i])-1) + bin_ids_y, -1)
+                ids_y >= 0, i * (len(binning[1][i]) - 1) + ids_y, -1)
     return bin_ids_2d
 
 
 def get_bin_id_3d(a, binning, independent=False):
     """Get the 3D bin ID for each event in the array a given the binning.
 
+    The last bin of every axis (and of every nested slice) includes its upper edge;
+    see :func:`get_bin_id`. Events outside the edges get -1.
+
     Args:
         a (array): 3D-array of data to bin.
-        binning (dict): dictionary with the bin edges for each dimension.
+        binning (dict): the ``bin_edges`` of :func:`adaptive_bin_edges_3d`.
         independent (bool, optional): independent binning for each axis. Defaults to False.
-    
+
     Raises:
         ValueError: Input data must be a 3D array with shape (N, 3).
 
     Returns:
         array: array of 3D bin IDs.
-    """    
+    """
     npa = to_numpy(a)
     if npa.ndim != 2 or npa.shape[1] != 3:
         raise ValueError("Input data must be a 3D array with shape (N, 3).")
-    bin_ids = np.digitize(npa[:,0], binning[0]) - 1
-    # Set candidates outside the bin edges to -1
-    bin_ids[(npa[:,0] < binning[0][0]) | (npa[:,0] >= binning[0][-1])] = -1
-    bin_ids_3d = np.full_like(bin_ids, -1)
+    bin_ids_3d = np.full(len(npa), -1, dtype=np.intp)
     if independent:
-        # independent binning: each axis uses the same bin edges (regular grid)
-        bin_ids_y = np.digitize(npa[:,1], binning[1]) - 1
-        bin_ids_z = np.digitize(npa[:,2], binning[2]) - 1
-        # Set candidates outside the bin edges to -1 for y and z
-        bin_ids_y[(npa[:,1] < binning[1][0]) | (npa[:,1] >= binning[1][-1])] = -1
-        bin_ids_z[(npa[:,2] < binning[2][0]) | (npa[:,2] >= binning[2][-1])] = -1
-
-        # i (x indices) are already in `bin_ids` (with outside set to -1)
-        i_arr = bin_ids.copy()
-
+        ids_x = _bin_index(npa[:, 0], binning[0])
+        ids_y = _bin_index(npa[:, 1], binning[1])
+        ids_z = _bin_index(npa[:, 2], binning[2])
         nb_y = len(binning[1]) - 1
         nb_z = len(binning[2]) - 1
-
-        # Valid entries are those where all three indices are >= 0
-        valid = (i_arr >= 0) & (bin_ids_y >= 0) & (bin_ids_z >= 0)
-        if np.any(valid):
-            bin_ids_3d[valid] = (
-                i_arr[valid] * (nb_y * nb_z)
-                + bin_ids_y[valid] * nb_z
-                + bin_ids_z[valid]
-            )
-        # Entries outside any axis remain -1 in bin_ids_3d
+        valid = (ids_x >= 0) & (ids_y >= 0) & (ids_z >= 0)
+        bin_ids_3d[valid] = (ids_x[valid] * (nb_y * nb_z)
+                             + ids_y[valid] * nb_z
+                             + ids_z[valid])
         return bin_ids_3d
 
-    for i in range(len(binning[0])-1):
-        mask_x = (npa[:,0] >= binning[0][i]) & (npa[:,0] < binning[0][i+1])
-        if i == len(binning[0])-2:  # Include upper edge in last bin
-            mask_x = (npa[:,0] >= binning[0][i]) & (npa[:,0] <= binning[0][i+1])
-        if np.any(mask_x):
-            bin_ids_y = np.digitize(npa[mask_x,1], binning[1][i]) - 1
-            # Set candidates outside the bin edges to -1
-            bin_ids_y[(npa[mask_x,1] < binning[1][i][0]) | (npa[mask_x,1] >= binning[1][i][-1])] = -1
-            for j in range(len(binning[1][i])-1):
-                # bin_ids_y is defined only on the subset where mask_x is True.
-                # Build a full-length mask_y aligned to the original array.
-                mask_y = np.zeros_like(mask_x, dtype=bool)
-                mask_y[mask_x] = (bin_ids_y == j)
-                if np.any(mask_y):
-                    bin_ids_z = np.digitize(npa[mask_y,2], binning[2][i][j]) - 1
-                    # Set candidates outside the bin edges to -1
-                    bin_ids_z[(npa[mask_y,2] < binning[2][i][j][0]) | (npa[mask_y,2] >= binning[2][i][j][-1])] = -1
-                    bin_ids_3d[mask_y] = i*(len(binning[1][i])-1)*(len(binning[2][i][j])-1) +\
-                                         j*(len(binning[2][i][j])-1) + \
-                                         bin_ids_z
+    for i in range(len(binning[0]) - 1):
+        mask_x = _closed_last_mask(npa[:, 0], binning[0], i)
+        if not np.any(mask_x):
+            continue
+        ids_y = _bin_index(npa[mask_x, 1], binning[1][i])
+        for j in range(len(binning[1][i]) - 1):
+            # ids_y is defined only on the subset where mask_x is True:
+            # build a full-length mask aligned to the original array.
+            mask_y = np.zeros_like(mask_x, dtype=bool)
+            mask_y[mask_x] = (ids_y == j)
+            if np.any(mask_y):
+                ids_z = _bin_index(npa[mask_y, 2], binning[2][i][j])
+                bin_ids_3d[mask_y] = np.where(
+                    ids_z >= 0,
+                    i * (len(binning[1][i]) - 1) * (len(binning[2][i][j]) - 1)
+                    + j * (len(binning[2][i][j]) - 1) + ids_z,
+                    -1)
     return bin_ids_3d
 
 
 def get_bin_from_edges(x, bin_edges):
     """A function that returns an array with the bin index for each candidate in the original array.
 
+    The last bin includes its upper edge, as in :func:`get_bin_id`.
+
     Args:
         x (numpy.ndarray): the array with the data.
         bin_edges (list): list of bin edges.
-    
+
     Returns:
-        array: an array with the decay time bin for each candidate.
+        array: an array with the bin index of each candidate (-1 if outside the edges).
     """
-    bin_indices = np.digitize(x, bin_edges) - 1
-    # Set candidates outside the bin edges to -1
-    bin_indices[(x < bin_edges[0]) | (x >= bin_edges[-1])] = -1
-    return bin_indices
+    return _bin_index(x, bin_edges)
